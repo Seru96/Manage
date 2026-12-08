@@ -1,0 +1,28 @@
+import { describe, expect, it } from 'vitest';
+import { emptyEntities } from './model';
+import { buildReport, reportText } from './report';
+
+describe('informe de estado', () => {
+  it('resume avance, hitos, problemas y riesgos', () => {
+    const e = emptyEntities();
+    e.person.a = { id: 'a', name: 'Ana', color: '' };
+    const base = { subdivisionId: null, description: '', criticality: 'media' as const, assigneeId: null, start: null, createdAt: 0 };
+    e.task.t1 = { ...base, id: 't1', name: 'Cablear', status: 'hecha', due: '2026-12-05', assigneeIds: ['a'] };
+    e.task.t2 = { ...base, id: 't2', name: 'Pruebas', status: 'en_curso', due: '2026-12-01', criticality: 'critica' };
+    e.task.t3 = { ...base, id: 't3', name: 'Etiquetado', status: 'pendiente', due: '2026-12-12' };
+    e.milestone.m = { id: 'm', name: 'Entrega', description: '', date: '2026-12-18', baseline: '2026-12-15', subdivisionId: null, done: false, createdAt: 0 };
+    e.risk.r = { id: 'r', type: 'riesgo', title: 'Retraso de cuadros', description: '', probability: 3, impact: 3, ownerId: 'a', status: 'abierto', response: 'Otro proveedor', due: null, subdivisionId: null, createdAt: 0 };
+    e.projectInfo.project = { id: 'project', client: 'ACME', manager: 'Sergio', objective: '', start: '2026-11-01', end: '2026-12-31', health: null, healthNote: '', updatedAt: 0 };
+    const r = buildReport('Obra', e, '2026-12-08');
+    expect(r.progressPct).toBe(33);
+    expect(r.suggestion.health).toBe('rojo');
+    expect(r.completed.map((l) => l.text)).toEqual(['Cablear']);
+    expect(r.next.map((l) => l.text)).toEqual(['Etiquetado', 'Hito: Entrega']);
+    expect(r.milestones[0]!.meta).toContain('+3 días');
+    expect(r.issues.map((l) => l.text)).toEqual(['Pruebas']);
+    const text = reportText(r);
+    expect(text).toContain('Estado: Comprometido (sugerido)');
+    expect(text).toContain('Cliente: ACME');
+    expect(text).toContain('Retraso de cuadros');
+  });
+});

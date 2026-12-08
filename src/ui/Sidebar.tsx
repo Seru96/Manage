@@ -8,13 +8,23 @@ import { startPersonDrag, wasDragged } from './PersonDrag';
 import { setFilters, setView, useView, type ViewId } from '../store/view';
 import { Icon, type IconName } from './icons';
 
-const VIEWS: { id: ViewId; label: string; icon: IconName; key: string }[] = [
-  { id: 'tasks', label: 'Tareas', icon: 'tasks', key: '⌘1' },
-  { id: 'calendar', label: 'Calendario', icon: 'calendar', key: '⌘2' },
-  { id: 'reminders', label: 'Recordatorios', icon: 'bell', key: '⌘3' },
-  { id: 'expenses', label: 'Gastos', icon: 'money', key: '⌘4' },
-  { id: 'docs', label: 'Documentación', icon: 'docs', key: '⌘5' },
-  { id: 'team', label: 'Equipo', icon: 'badge', key: '⌘6' },
+/** Vistas agrupadas: el control del proyecto, el día a día y los recursos. */
+const VIEW_GROUPS: { title: string | null; views: { id: ViewId; label: string; icon: IconName; key: string }[] }[] = [
+  { title: null, views: [
+    { id: 'dashboard', label: 'Resumen', icon: 'dashboard', key: '⌘1' },
+  ] },
+  { title: 'Trabajo', views: [
+    { id: 'tasks', label: 'Tareas', icon: 'tasks', key: '⌘2' },
+    { id: 'plan', label: 'Planificación', icon: 'timeline', key: '⌘3' },
+    { id: 'calendar', label: 'Calendario', icon: 'calendar', key: '⌘4' },
+    { id: 'reminders', label: 'Recordatorios', icon: 'bell', key: '⌘5' },
+  ] },
+  { title: 'Control', views: [
+    { id: 'log', label: 'Riesgos y decisiones', icon: 'shield', key: '⌘6' },
+    { id: 'expenses', label: 'Gastos', icon: 'money', key: '⌘7' },
+    { id: 'docs', label: 'Documentación', icon: 'docs', key: '⌘8' },
+    { id: 'team', label: 'Equipo', icon: 'badge', key: '⌘9' },
+  ] },
 ];
 
 const norm = (s: string) => s.normalize('NFD').replace(/\p{Diacritic}/gu, '').toLowerCase();
@@ -29,6 +39,8 @@ export function Sidebar() {
   const reminders = useProject((s) => s.entities.reminder);
   const nowIso = toLocalIso(new Date());
   const dueCount = Object.values(reminders).filter((r) => !r.done && r.at <= nowIso).length;
+  const risks = useProject((s) => s.entities.risk);
+  const highRisks = Object.values(risks).filter((r) => r.status !== 'cerrado' && r.probability * r.impact >= 6).length;
   const [adding, setAdding] = useState<'sub' | 'person' | null>(null);
 
   const open = Object.values(tasks).filter((t) => t.status !== 'hecha');
@@ -48,11 +60,17 @@ export function Sidebar() {
   return (
     <aside className="panel sidebar">
       <nav className="side-nav" aria-label="Vistas">
-        {VIEWS.map((v) => (
-          <button key={v.id} className={`side-item${view === v.id ? ' on' : ''}`} data-view={v.id} onClick={() => setView(v.id)} title={`${v.label} (${v.key})`}>
-            <Icon name={v.icon} size={18} /><span>{v.label}</span>
-            {v.id === 'reminders' && dueCount > 0 && <span className="side-badge" title="Recordatorios vencidos">{dueCount}</span>}
-          </button>
+        {VIEW_GROUPS.map((g) => (
+          <div key={g.title ?? 'top'} className="side-nav-group">
+            {g.title && <h2 className="side-nav-title">{g.title}</h2>}
+            {g.views.map((v) => (
+              <button key={v.id} className={`side-item${view === v.id ? ' on' : ''}`} data-view={v.id} onClick={() => setView(v.id)} title={`${v.label} (${v.key})`}>
+                <Icon name={v.icon} size={16} /><span>{v.label}</span>
+                {v.id === 'reminders' && dueCount > 0 && <span className="side-badge" title="Recordatorios vencidos">{dueCount}</span>}
+                {v.id === 'log' && highRisks > 0 && <span className="side-badge soft" title="Riesgos altos abiertos">{highRisks}</span>}
+              </button>
+            ))}
+          </div>
         ))}
       </nav>
 

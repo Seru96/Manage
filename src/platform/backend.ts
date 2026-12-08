@@ -33,12 +33,14 @@ export interface Backend {
   pickFile(title: string, extensions?: string[]): Promise<string | null>;
   /** Abre un enlace (web o fichero; relativo a la carpeta del proyecto) con la app del sistema. */
   openLink(projectPath: string, target: string): Promise<void>;
+  /** Diálogo de impresión del sistema (desde ahí también se guarda en PDF). */
+  print(): Promise<void>;
 }
 
 export const isTauri = () => typeof window !== 'undefined' && '__TAURI_INTERNALS__' in window;
 
 const XLSX = [{ name: 'Libro de Excel', extensions: ['xlsx'] }];
-const FILTER = [{ name: 'Proyecto IMPLANTA Manage', extensions: ['manage'] }];
+const FILTER = [{ name: 'Proyecto Manage', extensions: ['manage'] }];
 
 function tauriBackend(): Backend {
   const core = import('@tauri-apps/api/core');
@@ -71,7 +73,7 @@ function tauriBackend(): Backend {
     },
     async ask(message) {
       const { ask } = await import('@tauri-apps/plugin-dialog');
-      return ask(message, { title: 'IMPLANTA Manage', kind: 'warning', okLabel: 'Sí', cancelLabel: 'Cancelar' });
+      return ask(message, { title: 'Manage', kind: 'warning', okLabel: 'Sí', cancelLabel: 'Cancelar' });
     },
     onMenu(handler) {
       void import('@tauri-apps/api/event').then(({ listen }) => listen<string>('menu', (e) => handler(e.payload)));
@@ -96,6 +98,7 @@ function tauriBackend(): Backend {
       return typeof r === 'string' ? r : null;
     },
     openLink: (project, target) => call('open_link', { project, target }),
+    print: () => call('print_page'),
   };
 }
 
@@ -155,6 +158,7 @@ function browserBackend(): Backend {
       input.click();
     }),
     pickFile: async () => null,
+    async print() { window.print(); },
     async openLink(_project, target) {
       if (/^https?:\/\//i.test(target)) window.open(target, '_blank', 'noopener');
       else throw new Error('En el navegador solo se abren enlaces web; los ficheros se abren desde la app');

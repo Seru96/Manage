@@ -17,7 +17,7 @@ const SYNC_TEXT: Record<SyncState, string> = {
   offline: 'Sin conexión: guardado en local',
 };
 
-/** Barra superior: deja hueco a los semáforos del Mac, como en IMPLANTA Install. */
+/** Barra superior: deja hueco a los semáforos del Mac. */
 export function Toolbar() {
   const name = useProject((s) => s.name);
   const sync = useProject((s) => s.sync);

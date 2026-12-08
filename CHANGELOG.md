@@ -1,6 +1,29 @@
 # Notas de versión
 
-Todos los cambios de IMPLANTA Manage, la versión más nueva arriba. Las descargas de cada versión están en [Descargas / Releases](README.md#descargas--releases).
+Todos los cambios de Manage, la versión más nueva arriba. Las descargas de cada versión están en [Descargas / Releases](README.md#descargas--releases).
+
+## 0.5.0 · 2026-12-08
+
+### Manage, con nombre propio
+- La app pasa a llamarse **Manage**: nombre, icono, menús, ventana, instaladores y tipo de fichero. Los proyectos `.manage` se abren igual.
+- Al arrancar por primera vez, la versión nueva copia los proyectos recientes y las copias de trabajo de la anterior (incluidos los cambios aún sin publicar). En Windows se instala como una app nueva: después se puede desinstalar «IMPLANTA Manage» desde Configuración › Aplicaciones.
+
+### Estilo más sobrio
+- Grises neutros, un único color de acento (índigo apagado) y colores apagados para estados, subdivisiones y personas. El color queda para lo que significa algo: retrasos, bloqueos y riesgos.
+- **Claro** es ahora el tema por defecto (híbrido y oscuro siguen en Opciones).
+- Los colores de subdivisiones, personas y empresas de la paleta anterior se pasan a su tono apagado al abrir el proyecto.
+
+### Para llevar el proyecto
+- **Resumen** (⌘1), la vista con la que se abre el proyecto: estado verde / ámbar / rojo que pone el responsable junto al que sugieren los datos y por qué; avance frente al plazo transcurrido; vencidas, bloqueadas, riesgos, incidencias, presupuesto gastado y próximo hito; lo que pide atención, hitos, carga de cada persona, avance por subdivisión, riesgos y decisiones recientes.
+- **Ficha del proyecto**: cliente, responsable, objetivo e inicio y fin previstos.
+- **Planificación** (⌘3): diagrama de Gantt por subdivisión con los hitos arriba, la línea de hoy y el fin previsto. Arrastrar una barra la mueve; sus bordes cambian inicio y fin. Escala de días o de semanas.
+- **Hitos** (⇧⌘M) con fecha comprometida: si un hito se mueve, se ve cuántos días se ha desviado.
+- **Riesgos y decisiones** (⌘6): riesgos con probabilidad × impacto y su matriz, incidencias con responsable y cómo se resuelven, y registro de decisiones (qué, por qué, quién y cuándo).
+- **Informe de estado** (⌘P): lo hecho en la semana, lo de las próximas dos, hitos, problemas, riesgos y decisiones. Se imprime o se guarda en PDF, o se copia en texto para pegarlo en un correo o en Teams. Con una subdivisión filtrada, el informe es solo de ella.
+- El panel lateral agrupa las vistas en **Trabajo** y **Control**. Los atajos cambian: ⌘1 Resumen, ⌘2 Tareas, ⌘3 Planificación, ⌘4 Calendario, ⌘5 Recordatorios, ⌘6 Riesgos y decisiones, ⌘7 Gastos, ⌘8 Documentación, ⌘9 Equipo.
+
+### Excel
+- Hojas nuevas **Hitos**, **Riesgos** (con las incidencias) y **Decisiones**, que también se importan.
 
 ## 0.4.0 · 2026-11-03
 
@@ -41,7 +64,7 @@ Todos los cambios de IMPLANTA Manage, la versión más nueva arriba. Las descarg
 
 ### Novedades
 - Excel: exportar el proyecto a un libro con una hoja por tipo (Proyecto, Subdivisiones, Equipo, Tareas, Anotaciones, Recordatorios y Accesos) e importarlo de vuelta. Al importar se actualiza lo que ya existe (por ID), se añade lo nuevo y no se borra nada. También se puede crear un proyecto nuevo desde un Excel (pantalla de inicio, «Desde Excel…»). Archivo › Exportar a Excel (⌘E) e Importar desde Excel, o el botón de Excel de la barra superior.
-- Temas claro, híbrido y oscuro, como en IMPLANTA Install (Opciones, ⌘,).
+- Temas claro, híbrido y oscuro (Opciones, ⌘,).
 - Tareas e incidencias se pueden editar, mover de subdivisión, cambiar de estado, duplicar y borrar desde cualquier vista: clic derecho en la tarea (lista o calendario), arrastrar una fila a otra subdivisión o la papelera de cada fila.
 - Color de fondo según el estado: gris sin iniciar, azul en curso, rojo bloqueada y verde completada.
 - La subdivisión «General» abarca todas las demás: al filtrarla se ve todo el proyecto, y lo que está en General aparece en cualquier subdivisión.
@@ -56,7 +79,7 @@ Todos los cambios de IMPLANTA Manage, la versión más nueva arriba. Las descarg
 
 ### Novedades
 - Primera versión: proyectos `.manage` guardados en la carpeta de Teams/SharePoint (sincronizada con OneDrive), con copia de trabajo local y sincronización automática.
-- Pantalla de inicio como la de IMPLANTA Install, con proyectos recientes.
+- Pantalla de inicio con proyectos recientes, con la disposición de RackMap.
 - Tareas agrupadas por subdivisión: nombre, descripción, criticidad, asignado, inicio, fecha límite y estado.
 - Calendario mensual: arrastrar para mover, tirar de los bordes para alargar o acortar, doble clic en un día para crear una tarea.
 - Búsqueda global, filtros por persona y subdivisión, y aviso cuando una persona está en dos subdivisiones en las mismas fechas.

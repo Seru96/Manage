@@ -2,7 +2,7 @@
 name = "manage"
 edition.workspace = true
 version.workspace = true
-description = "IMPLANTA Manage: seguimiento de tareas e incidencias por proyecto"
+description = "Manage: seguimiento de tareas e incidencias por proyecto"
 
 [lib]
 name = "manage_lib"

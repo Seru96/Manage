@@ -2,23 +2,23 @@ import { create } from 'zustand';
 import { isTauri } from '../platform/backend';
 
 /**
- * Apariencia (Opciones › Apariencia), como en IMPLANTA Install:
- * - oscuro: toda la app oscura (por defecto);
- * - híbrido: barra y paneles oscuros, y en blanco el contenido (tareas, calendario, tablas);
- * - claro: toda la app en claro.
+ * Apariencia (Opciones › Apariencia):
+ * - claro: toda la app en claro (por defecto);
+ * - híbrido: barra y paneles oscuros, y en claro el contenido (tareas, calendario, tablas);
+ * - oscuro: toda la app oscura.
  */
 export type Theme = 'dark' | 'hybrid' | 'light';
 
 export const THEMES: readonly { id: Theme; name: string; hint: string }[] = [
-  { id: 'light', name: 'Claro', hint: 'Toda la app en claro.' },
+  { id: 'light', name: 'Claro', hint: 'Toda la app en claro. Es el modo por defecto.' },
   { id: 'hybrid', name: 'Híbrido', hint: 'Paneles oscuros y las tareas, el calendario y las tablas en blanco.' },
-  { id: 'dark', name: 'Oscuro', hint: 'Toda la app oscura. Es el modo por defecto.' },
+  { id: 'dark', name: 'Oscuro', hint: 'Toda la app oscura.' },
 ];
 
 const KEY = 'manage.pref.theme';
 const isTheme = (v: unknown): v is Theme => v === 'dark' || v === 'hybrid' || v === 'light';
 function load(): Theme {
-  try { const v = localStorage.getItem(KEY); return isTheme(v) ? v : 'dark'; } catch { return 'dark'; }
+  try { const v = localStorage.getItem(KEY); return isTheme(v) ? v : 'light'; } catch { return 'light'; }
 }
 
 export const useTheme = create<{ theme: Theme; optionsOpen: boolean }>(() => ({ theme: load(), optionsOpen: false }));

@@ -2,8 +2,8 @@
  * Proyecto ⇄ libro de Excel. El libro tiene una hoja por tipo de dato y una cabecera fija,
  * así que se puede rellenar o retocar en Excel e importar de vuelta:
  *
- * Proyecto, Subdivisiones, Empresas, Equipo, Tareas, Recordatorios, Pedidos, Gastos,
- * Planos y docs, Facturas y partes, Certificaciones y Asistencia (subcontratas).
+ * Proyecto, Subdivisiones, Empresas, Equipo, Tareas, Hitos, Riesgos, Decisiones, Recordatorios,
+ * Pedidos, Gastos, Planos y docs, Facturas y partes, Certificaciones y Asistencia (subcontratas).
  *
  * Al importar, cada fila con un ID que ya existe actualiza ese elemento; las demás crean
  * uno nuevo. Subdivisiones, empresas, personas, tareas y pedidos se pueden nombrar por su
@@ -16,14 +16,15 @@ import { latestVersions } from './docs';
 import { orderTotals, parseMoney } from './money';
 import {
   assignees, attendanceId, autoName, CRITICALITY, DEFAULT_ACCESS_COLUMNS, DOC_STATUS, isGeneral, LINK_FORMAT, newId, PALETTE,
-  REMINDER_KIND, STATUS, withAssignees,
+  LEVEL, REMINDER_KIND, RISK_STATUS, RISK_TYPE, riskScore, STATUS, withAssignees,
+  type Level, type RiskStatus, type RiskType,
   type AccessColumn, type Company, type Criticality, type Doc, type DocLink, type DocSection, type DocStatus, type Entities,
   type EntityTypes, type Expense, type Kind, type LinkFormat, type Order, type Person, type Reminder, type Subdivision, type Task, type TaskStatus,
 } from './model';
 import type { SheetData } from './xlsx/read';
 import type { CellValue, XlsxSheet } from './xlsx/write';
 
-export const FORMAT = 'IMPLANTA Manage · formato 2';
+export const FORMAT = 'Manage · formato 3';
 
 const SHEETS = {
   project: 'Proyecto',
@@ -31,6 +32,9 @@ const SHEETS = {
   company: 'Empresas',
   person: 'Equipo',
   task: 'Tareas',
+  milestone: 'Hitos',
+  risk: 'Riesgos',
+  decision: 'Decisiones',
   reminder: 'Recordatorios',
   order: 'Pedidos',
   expense: 'Gastos',
@@ -47,6 +51,9 @@ const H = {
   company: ['ID', 'Nombre', 'Color'],
   task: ['ID', 'Subdivisión', 'Nombre', 'Descripción', 'Criticidad', 'Estado', 'Asignados', 'Inicio', 'Fecha límite'],
   reminder: ['ID', 'Título', 'Fecha y hora', 'Tipo', 'Subdivisión', 'Tarea', 'Hecho'],
+  milestone: ['ID', 'Nombre', 'Descripción', 'Subdivisión', 'Fecha', 'Comprometida', 'Cumplido'],
+  risk: ['ID', 'Tipo', 'Título', 'Descripción', 'Subdivisión', 'Probabilidad', 'Impacto', 'Exposición', 'Responsable', 'Respuesta', 'Revisar', 'Estado'],
+  decision: ['ID', 'Fecha', 'Decisión', 'Contexto', 'Quién', 'Subdivisión'],
   order: ['ID', 'Nº pedido', 'Nombre', 'Descripción', 'Proveedor', 'Subcontrata', 'Subdivisión', 'Fecha', 'Importe', 'Gastado', 'Disponible', 'Facturado', 'Sin facturar'],
   expense: ['ID', 'Nº pedido', 'Nombre', 'Descripción', 'Fecha', 'Importe', 'Facturado', 'Nº factura', 'Jornadas', '€ por jornada'],
   plano: ['ID', 'Serie', 'Subdivisión', 'Nombre', 'Descripción', 'Versión', 'Última', 'Estado', 'Fecha', 'Word', 'Excel', 'PDF', 'Visio', 'Otro'],
@@ -100,6 +107,16 @@ export function exportWorkbook(name: string, e: Entities): XlsxSheet[] {
       rows: Object.values(e.task).sort((a, b) => subName(a.subdivisionId).localeCompare(subName(b.subdivisionId), 'es') || (a.due ?? '9').localeCompare(b.due ?? '9'))
         .map((t) => row([t.id, subName(t.subdivisionId), t.name, t.description, CRITICALITY[t.criticality].label, STATUS[t.status],
           assignees(t).map((id) => label(e.person[id])).filter(Boolean).join('; '), t.start ?? '', t.due ?? ''])) },
+    { name: SHEETS.milestone, header: H.milestone, widths: [38, 34, 40, 18, 12, 12, 9],
+      rows: Object.values(e.milestone).sort((a, b) => a.date.localeCompare(b.date))
+        .map((m) => row([m.id, m.name, m.description, subName(m.subdivisionId), m.date, m.baseline ?? '', yes(m.done)])) },
+    { name: SHEETS.risk, header: H.risk, widths: [38, 11, 34, 40, 18, 12, 10, 11, 22, 40, 12, 14],
+      rows: Object.values(e.risk).sort((a, b) => a.type.localeCompare(b.type) || riskScore(b) - riskScore(a))
+        .map((r) => row([r.id, RISK_TYPE[r.type], r.title, r.description, subName(r.subdivisionId), LEVEL[r.probability], LEVEL[r.impact], riskScore(r),
+          label(e.person[r.ownerId ?? '']), r.response, r.due ?? '', RISK_STATUS[r.status]])) },
+    { name: SHEETS.decision, header: H.decision, widths: [38, 12, 40, 50, 22, 18],
+      rows: Object.values(e.decision).sort((a, b) => (a.date ?? '').localeCompare(b.date ?? ''))
+        .map((d) => row([d.id, d.date ?? '', d.title, d.description, d.decidedBy, subName(d.subdivisionId)])) },
     { name: SHEETS.reminder, header: H.reminder, widths: [38, 34, 17, 18, 18, 30, 7],
       rows: Object.values(e.reminder).sort((a, b) => a.at.localeCompare(b.at))
         .map((r) => row([r.id, r.title, r.at.replace('T', ' '), REMINDER_KIND[r.kind], subName(r.subdivisionId), e.task[r.taskId ?? '']?.name ?? '', yes(r.done)])) },
@@ -434,6 +451,51 @@ export function importWorkbook(sheets: SheetData[], current: Entities): ImportRe
     put('doc', { ...docBase('certificacion', r, old), links: links(old?.links, [['pdf', r.PDF]]) });
   }
 
+  // Hitos
+  for (const [i, r] of table(find(SHEETS.milestone)).entries()) {
+    const d = date(r.Fecha);
+    if (!r.Nombre || !d) { if (r.Nombre || r.Fecha) res.warnings.push(`Hitos, fila ${i + 2}: falta el nombre o la fecha, se ignora.`); continue; }
+    const id = r.ID || newId();
+    const old = e.milestone[id];
+    put('milestone', {
+      createdAt: Date.now(), ...old, id, name: r.Nombre, description: r['Descripción'] ?? old?.description ?? '', date: d,
+      baseline: date(r.Comprometida) ?? old?.baseline ?? d, subdivisionId: subRef(r['Subdivisión']), done: isYes(r.Cumplido ?? ''),
+    });
+  }
+
+  // Riesgos e incidencias
+  const level = (s: string | undefined, fallback: Level): Level => {
+    const v = norm(s ?? '');
+    const hit = ([1, 2, 3] as Level[]).find((l) => v === String(l) || v === norm(LEVEL[l]));
+    return hit ?? fallback;
+  };
+
+  for (const [i, r] of table(find(SHEETS.risk)).entries()) {
+    if (!r['Título']) { if (Object.values(r).some(Boolean)) res.warnings.push(`Riesgos, fila ${i + 2}: sin título, se ignora.`); continue; }
+    const id = r.ID || newId();
+    const old = e.risk[id];
+    put('risk', {
+      createdAt: Date.now(), ...old, id, title: r['Título'], description: r['Descripción'] ?? old?.description ?? '',
+      type: byLabel<RiskType>(RISK_TYPE, r.Tipo ?? '', old?.type ?? 'riesgo'),
+      probability: level(r.Probabilidad, old?.probability ?? 2), impact: level(r.Impacto, old?.impact ?? 2),
+      ownerId: r.Responsable ? personRef(r.Responsable) : old?.ownerId ?? null,
+      response: r.Respuesta ?? old?.response ?? '', due: date(r.Revisar),
+      status: byLabel<RiskStatus>(RISK_STATUS, r.Estado ?? '', old?.status ?? 'abierto'),
+      subdivisionId: subRef(r['Subdivisión']),
+    });
+  }
+
+  // Decisiones
+  for (const r of table(find(SHEETS.decision))) {
+    if (!r['Decisión']) continue;
+    const id = r.ID || newId();
+    const old = e.decision[id];
+    put('decision', {
+      createdAt: Date.now(), ...old, id, title: r['Decisión'], description: r.Contexto ?? old?.description ?? '',
+      decidedBy: r['Quién'] ?? old?.decidedBy ?? '', date: date(r.Fecha), subdivisionId: subRef(r['Subdivisión']),
+    });
+  }
+
   // Asistencia de subcontratas (una fila por persona y día)
   for (const [i, r] of table(find(SHEETS.attendance)).entries()) {
     const d = date(r.Fecha);
@@ -454,6 +516,8 @@ const KIND_LABEL: Record<Kind, [string, string, boolean]> = {
   accessColumn: ['columna del equipo', 'columnas del equipo', false], accessPerson: ['persona en accesos', 'personas en accesos', false],
   order: ['pedido', 'pedidos', true], expense: ['gasto', 'gastos', true], doc: ['documento', 'documentos', true],
   attendance: ['día de subcontrata', 'días de subcontrata', true],
+  milestone: ['hito', 'hitos', true], risk: ['riesgo o incidencia', 'riesgos e incidencias', true], decision: ['decisión', 'decisiones', false],
+  projectInfo: ['ficha del proyecto', 'fichas del proyecto', false],
 };
 
 /** «3 tareas nuevas y 2 actualizadas, 1 subdivisión nueva…» */

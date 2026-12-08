@@ -1,5 +1,10 @@
 import { useView } from '../store/view';
 import { CalendarView } from './CalendarView';
+import { DashboardView } from './DashboardView';
+import { LogView } from './LogView';
+import { PlanView } from './PlanView';
+import { RecordDialog } from './RecordDialogs';
+import { ReportDialog } from './ReportDialog';
 import { DocsView } from './DocsView';
 import { ExpensesView } from './ExpensesView';
 import { TeamView } from './TeamView';
@@ -23,7 +28,10 @@ export function Workspace() {
         <Sidebar />
         <main className="main">
           <ActiveFilters />
-          {view === 'tasks' ? <TasksView />
+          {view === 'dashboard' ? <DashboardView />
+            : view === 'tasks' ? <TasksView />
+            : view === 'plan' ? <PlanView />
+            : view === 'log' ? <LogView />
             : view === 'calendar' ? <CalendarView />
               : view === 'reminders' ? <RemindersView />
                 : view === 'expenses' ? <ExpensesView />
@@ -33,6 +41,8 @@ export function Workspace() {
       </div>
       <TaskDialog />
       <ReminderDialog />
+      <RecordDialog />
+      <ReportDialog />
       <ItemMenu />
       <DragGhost />
     </div>

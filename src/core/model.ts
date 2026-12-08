@@ -191,6 +191,71 @@ export interface Doc {
   createdAt: number;
 }
 
+/** Hito del proyecto: una fecha que importa (entrega, prueba con cliente, puesta en marcha…).
+ * `baseline` es la fecha comprometida al crearlo: si `date` se mueve, se ve cuánto se ha desviado. */
+export interface Milestone {
+  id: string;
+  name: string;
+  description: string;
+  date: DateStr;
+  baseline: DateStr | null;
+  subdivisionId: string | null;
+  done: boolean;
+  createdAt: number;
+}
+
+export type RiskType = 'riesgo' | 'incidencia';
+export type RiskStatus = 'abierto' | 'mitigando' | 'cerrado';
+/** 1 baja · 2 media · 3 alta. */
+export type Level = 1 | 2 | 3;
+
+/** Riesgo (algo que puede pasar) o incidencia (algo que ya ha pasado) del registro del proyecto. */
+export interface Risk {
+  id: string;
+  type: RiskType;
+  title: string;
+  description: string;
+  probability: Level;
+  impact: Level;
+  /** Responsable de seguirlo. */
+  ownerId: string | null;
+  status: RiskStatus;
+  /** Plan de respuesta o medida de mitigación. */
+  response: string;
+  /** Fecha en la que revisarlo o resolverlo. */
+  due: DateStr | null;
+  subdivisionId: string | null;
+  createdAt: number;
+}
+
+/** Decisión tomada: qué, por qué, quién y cuándo. */
+export interface Decision {
+  id: string;
+  title: string;
+  /** Contexto y alternativas. */
+  description: string;
+  decidedBy: string;
+  date: DateStr | null;
+  subdivisionId: string | null;
+  createdAt: number;
+}
+
+export type Health = 'verde' | 'ambar' | 'rojo';
+/** Ficha del proyecto (una sola fila, id fijo `PROJECT_INFO_ID`). */
+export interface ProjectInfo {
+  id: string;
+  client: string;
+  manager: string;
+  objective: string;
+  start: DateStr | null;
+  end: DateStr | null;
+  /** Estado que da el responsable (null: sin valorar). */
+  health: Health | null;
+  healthNote: string;
+  updatedAt: number;
+}
+export const PROJECT_INFO_ID = 'project';
+
 export interface EntityTypes {
   subdivision: Subdivision;
   person: Person;
@@ -203,9 +268,13 @@ export interface EntityTypes {
   order: Order;
   expense: Expense;
   doc: Doc;
+  milestone: Milestone;
+  risk: Risk;
+  decision: Decision;
+  projectInfo: ProjectInfo;
 }
 export type Kind = keyof EntityTypes;
-export const KINDS: Kind[] = ['subdivision', 'person', 'company', 'task', 'reminder', 'accessColumn', 'accessPerson', 'attendance', 'order', 'expense', 'doc'];
+export const KINDS: Kind[] = ['subdivision', 'person', 'company', 'task', 'reminder', 'accessColumn', 'accessPerson', 'attendance', 'order', 'expense', 'doc', 'milestone', 'risk', 'decision', 'projectInfo'];
 
 export type Entities = { [K in Kind]: Record<string, EntityTypes[K]> };
 export const emptyEntities = (): Entities => Object.fromEntries(KINDS.map((k) => [k, {}])) as Entities;
@@ -223,8 +292,10 @@ export const STATUS: Record<TaskStatus, string> = {
   hecha: 'Completada',
 };
 
-/** Colores de subdivisiones y personas (los del sistema de Apple, legibles en claro y oscuro). */
-export const PALETTE = ['#0a84ff', '#30d158', '#ff9f0a', '#bf5af2', '#ff375f', '#64d2ff', '#ffd60a', '#ac8e68', '#5e5ce6', '#ff6961'];
+/** Colores de subdivisiones y personas: tonos apagados, legibles en claro y en oscuro. */
+export const PALETTE = ['#5b6cd6', '#4f9a76', '#c9883a', '#8a6cc4', '#c45d6e', '#4c97b5', '#b3a046', '#8f7a63', '#6a72a8', '#c4705a'];
+/** Paleta de la 0.4 (colores de Apple): al abrir un proyecto se pasan a su tono apagado. */
+export const OLD_PALETTE = ['#0a84ff', '#30d158', '#ff9f0a', '#bf5af2', '#ff375f', '#64d2ff', '#ffd60a', '#ac8e68', '#5e5ce6', '#ff6961'];
 
 export const newId = () => crypto.randomUUID();
 
@@ -253,3 +324,17 @@ export function nextVersion(v: string): string {
 
 /** Orden de versiones: por letra y luego por número (A2 < A10 < B0). */
 export const compareVersions = (a: string, b: string) => a.localeCompare(b, 'es', { numeric: true, sensitivity: 'base' });
+
+export const RISK_TYPE: Record<RiskType, string> = { riesgo: 'Riesgo', incidencia: 'Incidencia' };
+export const RISK_STATUS: Record<RiskStatus, string> = { abierto: 'Abierto', mitigando: 'En seguimiento', cerrado: 'Cerrado' };
+export const LEVEL: Record<Level, string> = { 1: 'Baja', 2: 'Media', 3: 'Alta' };
+export const HEALTH: Record<Health, { label: string; hint: string }> = {
+  verde: { label: 'En plazo', hint: 'Avanza según lo previsto.' },
+  ambar: { label: 'En riesgo', hint: 'Hay retrasos o riesgos que vigilar.' },
+  rojo: { label: 'Comprometido', hint: 'Hace falta actuar para cumplir plazo o presupuesto.' },
+};
+
+/** Exposición de un riesgo: probabilidad × impacto (1 a 9). */
+export const riskScore = (r: Pick<Risk, 'probability' | 'impact'>) => r.probability * r.impact;
+/** Nivel de la exposición: baja (1-2), media (3-4) o alta (6-9). */
+export const scoreLevel = (score: number): 'baja' | 'media' | 'alta' => (score >= 6 ? 'alta' : score >= 3 ? 'media' : 'baja');

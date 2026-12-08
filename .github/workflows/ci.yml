@@ -49,7 +49,7 @@ jobs:
       - uses: dtolnay/rust-toolchain@stable
       - uses: Swatinem/rust-cache@v2
       - run: npm ci
-      - name: Compilar IMPLANTA Manage.app y .dmg
+      - name: Compilar Manage.app y .dmg
         run: npm run tauri build -- --bundles app,dmg
       - name: Preparar artefactos
         run: cp "$(ls target/release/bundle/dmg/*.dmg | head -1)" Manage-dev.dmg
@@ -108,7 +108,7 @@ jobs:
           git tag -f dev
           git push -f origin refs/tags/dev
           NOTES="Última compilación de main: ${GITHUB_SHA::7} ($(date -u '+%Y-%m-%d %H:%M UTC')). macOS: Manage-dev.dmg (${MAC}). Windows: Manage-dev-setup.exe (${WIN}). Sin firmar ni notarizar: ver README para abrirlas."
-          gh release view dev >/dev/null 2>&1 || gh release create dev --prerelease --title "IMPLANTA Manage · desarrollo" --notes "$NOTES"
+          gh release view dev >/dev/null 2>&1 || gh release create dev --prerelease --title "Manage · desarrollo" --notes "$NOTES"
           gh release edit dev --notes "$NOTES"
           gh release upload dev dist-release/* --clobber
       # Release estable de la versión de tauri.conf.json: se crea la primera vez que se compila
@@ -119,11 +119,11 @@ jobs:
         run: |
           V=$(jq -r .version src-tauri/tauri.conf.json)
           mkdir -p estable
-          [ -f dist-release/Manage-dev.dmg ] && cp dist-release/Manage-dev.dmg "estable/IMPLANTA-Manage-$V.dmg"
-          [ -f dist-release/Manage-dev-setup.exe ] && cp dist-release/Manage-dev-setup.exe "estable/IMPLANTA-Manage-$V-setup.exe"
+          [ -f dist-release/Manage-dev.dmg ] && cp dist-release/Manage-dev.dmg "estable/Manage-$V.dmg"
+          [ -f dist-release/Manage-dev-setup.exe ] && cp dist-release/Manage-dev-setup.exe "estable/Manage-$V-setup.exe"
           if ! gh release view "v$V" >/dev/null 2>&1; then
             scripts/notas-version.sh "$V" > notas.md
-            gh release create "v$V" estable/* --target "$GITHUB_SHA" --title "IMPLANTA Manage $V" --notes-file notas.md --latest
+            gh release create "v$V" estable/* --target "$GITHUB_SHA" --title "Manage $V" --notes-file notas.md --latest
           else
             have=$(gh release view "v$V" --json assets -q '.assets[].name')
             for f in estable/*; do grep -qx "$(basename "$f")" <<<"$have" || gh release upload "v$V" "$f"; done

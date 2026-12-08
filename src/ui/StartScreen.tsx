@@ -28,7 +28,7 @@ function greeting() {
 }
 
 /**
- * Pantalla de inicio, igual que la de IMPLANTA Install: barra lateral con Inicio, Nuevo
+ * Pantalla de inicio (misma disposición que RackMap): barra lateral con Inicio, Nuevo
  * y Abrir, y a la derecha cómo empezar y los proyectos recientes.
  */
 export function StartScreen() {
@@ -58,7 +58,7 @@ export function StartScreen() {
         <div className="start-drag" data-tauri-drag-region />
         <div className="start-brand">
           <img src="/app-icon.png" alt="" width={28} height={28} />
-          <span className="start-brand-name"><small>IMPLANTA</small>Manage</span>
+          <span className="start-brand-name">Manage</span>
         </div>
         <nav className="start-nav" aria-label="Inicio">
           {nav('home', 'home', 'Inicio', () => {}, true)}
