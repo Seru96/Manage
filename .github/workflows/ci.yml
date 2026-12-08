@@ -128,3 +128,31 @@ jobs:
             have=$(gh release view "v$V" --json assets -q '.assets[].name')
             for f in estable/*; do grep -qx "$(basename "$f")" <<<"$have" || gh release upload "v$V" "$f"; done
           fi
+
+  # Instaladores de prueba de cada PR (no de forks): una pre-release «pr-N» con el .dmg y el
+  # .exe de su última compilación, para probarlos antes de fusionar. Se borra a mano al cerrar.
+  publish-pr:
+    needs: [macos, windows]
+    if: ${{ !cancelled() && github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository && (needs.macos.result == 'success' || needs.windows.result == 'success') }}
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          path: dist-pr
+          merge-multiple: true
+      - name: Publicar en la pre-release del PR
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          N: ${{ github.event.pull_request.number }}
+          SHA: ${{ github.event.pull_request.head.sha }}
+        run: |
+          mkdir -p prueba
+          [ -f dist-pr/Manage-dev.dmg ] && cp dist-pr/Manage-dev.dmg "prueba/Manage-pr$N.dmg"
+          [ -f dist-pr/Manage-dev-setup.exe ] && cp dist-pr/Manage-dev-setup.exe "prueba/Manage-pr$N-setup.exe"
+          NOTES="Instaladores de prueba del PR #$N (commit ${SHA::7}). Sin firmar: ver README para abrirlos."
+          gh release view "pr-$N" >/dev/null 2>&1 || gh release create "pr-$N" --prerelease --target "$SHA" --title "Prueba PR #$N" --notes "$NOTES"
+          gh release edit "pr-$N" --notes "$NOTES"
+          gh release upload "pr-$N" prueba/* --clobber
