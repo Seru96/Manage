@@ -150,7 +150,8 @@ export function TasksView() {
                     </> : <span className="muted">—</span>}
                   </span>
                   <span className={late ? 'late' : ''}>{t.due ? (t.start && t.start !== t.due ? `${fmtShort(t.start)} – ${fmtShort(t.due)}` : fmtShort(t.due)) : <span className="muted">—</span>}</span>
-                  <span onClick={(e) => e.stopPropagation()}>
+                  <span className="status-cell" onClick={(e) => e.stopPropagation()}>
+                    <span className={`st-dot ${t.status}`} aria-hidden />
                     <select className={`status st-bg ${t.status}`} value={t.status} aria-label="Estado" onChange={(e) => patch('task', t.id, { status: e.target.value as TaskStatus })}>
                       {Object.entries(STATUS).map(([k, v]) => <option key={k} value={k}>{v}</option>)}
                     </select>

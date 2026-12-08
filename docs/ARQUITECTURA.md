@@ -124,9 +124,10 @@ pueden escribir por nombre y se crean si no existen. Las fechas valen como fecha
 
 ## 5. Interfaz
 
-Disposición de RackMap y estilo propio: grises neutros, un único acento índigo apagado y el
-color reservado para lo que significa algo (estado, retraso, riesgo), en la línea de Linear,
-Notion o Things. Tres temas (claro por defecto, híbrido y oscuro, en Opciones ⌘,). Misma pantalla de inicio (barra lateral Inicio/Nuevo/Abrir, «Buenos días»,
+Disposición de RackMap y estilo propio, técnico y monocromo (como un roadmap de ingeniería
+impreso): blanco, negro y grises, reglas negras, bandas grises por subdivisión, esquinas rectas.
+El estado se distingue por trama (vacío, rayado, punteado, gris) y el rojo solo marca lo vencido
+o bloqueado. Los colores de subdivisión y persona quedan en marcas pequeñas. Tres temas (claro por defecto, híbrido y oscuro, en Opciones ⌘,). Misma pantalla de inicio (barra lateral Inicio/Nuevo/Abrir, «Buenos días»,
 plantillas y Recientes), misma barra superior con hueco para los semáforos de macOS y los
 mismos menús nativos.
 

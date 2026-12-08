@@ -75,7 +75,7 @@ export function DashboardView() {
 
       <div className="dash">
         <section className="dash-health card">
-          <div className="dash-health-top">
+          <div className="card-head dash-health-top">
             <h2>Estado</h2>
             <div className="health-pick" role="radiogroup" aria-label="Estado del proyecto">
               {HEALTHS.map((h) => (
@@ -95,7 +95,7 @@ export function DashboardView() {
         </section>
 
         <section className="dash-progress card">
-          <h2>Avance</h2>
+          <div className="card-head"><h2>Avance</h2></div>
           <div className="big-num">{d.progress.pct}<small>%</small></div>
           <Meter label="Trabajo completado" pct={d.progress.pct} detail={`${d.progress.done} de ${d.progress.total} tareas`} />
           {elapsed !== null

@@ -215,7 +215,7 @@ export function CalendarView() {
       </div>
       <div className="cal-legend" aria-label="Leyenda">
         {Object.entries(STATUS).map(([k, v]) => <span key={k}><span className={`st-dot ${k}`} />{v}</span>)}
-        <span><span className="st-dot" style={{ background: 'var(--st-reminder)' }} />Recordatorio</span>
+        <span><span className="st-dot reminder" />Recordatorio</span>
         <span className="cal-hint">Clic derecho en una tarea para cambiar su estado, moverla o borrarla</span>
       </div>
       </>}

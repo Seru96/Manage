@@ -1,25 +1,41 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
-import { addDays, diffDays, fmtShort, parseDate, today } from '../core/dates';
-import { progress, slipDays } from '../core/health';
-import { assignees, isGeneral, PROJECT_INFO_ID, STATUS, type DateStr, type Task } from '../core/model';
+import { addDays, diffDays, parseDate, today } from '../core/dates';
+import { slipDays } from '../core/health';
+import { assignees, isGeneral, PROJECT_INFO_ID, STATUS, type DateStr, type Milestone, type Task } from '../core/model';
 import { patch, useProject } from '../store/project';
 import { inSubdivision, personLabel, useFilteredTasks, useSubdivisions } from '../store/selectors';
 import { editRecord, editTask, newTask, openMenu, useView } from '../store/view';
 import { Icon } from './icons';
 
-type Zoom = 'week' | 'month';
-const DAY_W: Record<Zoom, number> = { week: 30, month: 9 };
-const LABEL_W = 260;
+type Zoom = 'day' | 'week' | 'month';
+const DAY_W: Record<Zoom, number> = { day: 28, week: 8, month: 2.6 };
+const ZOOMS: { id: Zoom; label: string }[] = [{ id: 'day', label: 'Días' }, { id: 'week', label: 'Semanas' }, { id: 'month', label: 'Meses' }];
+/** Ancho de la tabla de la izquierda (EDT, tarea, inicio, fin, duración). */
+const TABLE_W = 500;
+const MONTH_INITIAL = ['E', 'F', 'M', 'A', 'M', 'J', 'J', 'A', 'S', 'O', 'N', 'D'];
 
 /** Lunes de la semana de una fecha. */
 const monday = (s: DateStr) => addDays(s, -((parseDate(s).getDay() + 6) % 7));
+/** «30 nov 26» */
+export const fmtTable = (s: DateStr) => parseDate(s).toLocaleDateString('es-ES', { day: '2-digit', month: 'short', year: '2-digit' }).replace('.', '');
+/** «30 nov 2026» */
+const fmtLong = (s: DateStr) => parseDate(s).toLocaleDateString('es-ES', { day: 'numeric', month: 'short', year: 'numeric' }).replace('.', '');
+/** Duración legible: días, semanas o meses. */
+export function fmtDur(from: DateStr, to: DateStr): string {
+  const d = diffDays(from, to) + 1;
+  if (d <= 13) return `${d} d`;
+  if (d <= 59) return `${Math.round(d / 7)} sem`;
+  return `${Math.round(d / 30.44)} m`;
+}
 
 type Drag = { kind: 'task' | 'milestone'; id: string; mode: 'move' | 'start' | 'end'; x0: number; delta: number };
+type Line = { kind: 'task'; t: Task; wbs: string; at: string } | { kind: 'milestone'; m: Milestone; wbs: string; at: string };
 
 /**
- * Planificación: diagrama de Gantt de las tareas por subdivisión, con los hitos arriba y la
- * línea de hoy. Arrastrar una barra la mueve; sus bordes cambian inicio y fin. Los hitos
- * también se arrastran, y su desvío sobre la fecha comprometida se ve al lado.
+ * Planificación como un roadmap técnico: a la izquierda la tabla (EDT, tarea, inicio, fin,
+ * duración) y a la derecha las barras con la trama de su estado, el resumen de cada subdivisión,
+ * los hitos como rombos con su fecha y la línea de hoy. Arrastrar una barra o un hito lo mueve;
+ * los bordes de una barra cambian inicio y fin.
  */
 export function PlanView() {
   const tasks = useFilteredTasks();
@@ -39,7 +55,9 @@ export function PlanView() {
   const dayW = DAY_W[zoom];
 
   const milestones = useMemo(() => Object.values(milestonesMap).filter((m) => inSubdivision(m.subdivisionId, filters.subdivisionId, subsMap))
-    .sort((a, b) => a.date.localeCompare(b.date)), [milestonesMap, filters.subdivisionId, subsMap]);
+    .sort((a, b) => a.date.localeCompare(b.date) || a.name.localeCompare(b.name, 'es')), [milestonesMap, filters.subdivisionId, subsMap]);
+  /** Número de cada hito (M1, M2…) por orden de fecha en todo el proyecto. */
+  const msNumber = useMemo(() => new Map(Object.values(milestonesMap).sort((a, b) => a.date.localeCompare(b.date) || a.createdAt - b.createdAt).map((m, i) => [m.id, i + 1])), [milestonesMap]);
 
   // Rango visible: todo lo que tiene fecha, el plazo del proyecto y hoy, con margen.
   const { from, days } = useMemo(() => {
@@ -49,27 +67,38 @@ export function PlanView() {
     if (info?.start) dates.push(info.start);
     if (info?.end) dates.push(info.end);
     dates.sort();
-    const first = monday(addDays(dates[0]!, -7));
-    const last = addDays(dates.at(-1)!, zoom === 'week' ? 21 : 60);
-    return { from: first, days: Math.max(diffDays(first, last) + 1, zoom === 'week' ? 42 : 120) };
+    const first0 = addDays(dates[0]!, zoom === 'day' ? -7 : -14);
+    const first = zoom === 'month' ? `${first0.slice(0, 8)}01` : monday(first0);
+    const last = addDays(dates.at(-1)!, zoom === 'day' ? 21 : zoom === 'week' ? 45 : 90);
+    return { from: first, days: Math.max(diffDays(first, last) + 1, zoom === 'day' ? 42 : zoom === 'week' ? 120 : 365) };
   }, [tasks, milestones, info, now, zoom]);
 
   const x = (d: DateStr) => diffDays(from, d) * dayW;
-  const width = days * dayW;
+  const width = Math.ceil(days * dayW);
 
   // Al abrir y al cambiar de escala, hoy queda cerca del borde izquierdo.
-  const scrollToToday = () => { if (scroller.current) scroller.current.scrollLeft = Math.max(0, x(now) - 7 * dayW * (zoom === 'week' ? 1 : 3)); };
+  const scrollToToday = () => { if (scroller.current) scroller.current.scrollLeft = Math.max(0, x(now) - (zoom === 'day' ? 7 : zoom === 'week' ? 21 : 45) * dayW); };
   // eslint-disable-next-line react-hooks/exhaustive-deps
   useLayoutEffect(scrollToToday, [zoom]);
 
+  // Grupos (una subdivisión = una fase de la EDT) con sus tareas y sus hitos, por fecha.
   const groups = useMemo(() => {
     const visible = subs.filter((s) => inSubdivision(s.id, filters.subdivisionId, subsMap));
-    const list = visible.map((s) => ({ id: s.id as string | null, name: s.name, color: s.color, general: isGeneral(s), tasks: tasks.filter((t) => t.subdivisionId === s.id) }));
-    const orphan = tasks.filter((t) => !t.subdivisionId || !subsMap[t.subdivisionId]);
-    if (orphan.length) list.push({ id: null, name: 'Sin subdivisión', color: 'var(--muted)', general: false, tasks: orphan });
-    for (const g of list) g.tasks.sort((a, b) => (a.start ?? a.due ?? '9').localeCompare(b.start ?? b.due ?? '9') || a.name.localeCompare(b.name, 'es'));
-    return list.filter((g) => g.tasks.length || !filters.q);
-  }, [subs, tasks, filters.subdivisionId, filters.q, subsMap]);
+    const general = visible.find(isGeneral);
+    const list = visible.map((s) => ({ id: s.id as string | null, name: s.name, color: s.color, tasks: tasks.filter((t) => t.subdivisionId === s.id), ms: milestones.filter((m) => m.subdivisionId === s.id || (!m.subdivisionId && s.id === general?.id)) }));
+    const orphanTasks = tasks.filter((t) => !t.subdivisionId || !subsMap[t.subdivisionId]);
+    const orphanMs = milestones.filter((m) => (m.subdivisionId ? !subsMap[m.subdivisionId] : !general));
+    if (orphanTasks.length || orphanMs.length) list.push({ id: null, name: general ? 'Sin subdivisión' : 'Proyecto', color: 'var(--muted)', tasks: orphanTasks, ms: orphanMs });
+    return list.filter((g) => g.tasks.length || g.ms.length || !filters.q).map((g, gi) => {
+      const items = [
+        ...g.tasks.map((t) => ({ kind: 'task' as const, t, at: t.start ?? t.due ?? '9' })),
+        ...g.ms.map((m) => ({ kind: 'milestone' as const, m, at: m.date })),
+      ].sort((a, b) => a.at.localeCompare(b.at) || (a.kind === b.kind ? 0 : a.kind === 'task' ? -1 : 1));
+      let n = 0;
+      const lines: Line[] = items.map((it) => (it.kind === 'task' ? { ...it, wbs: `${gi + 1}.${++n}` } : { ...it, wbs: `M${msNumber.get(it.m.id) ?? ''}` }));
+      return { ...g, wbs: String(gi + 1), lines };
+    });
+  }, [subs, tasks, milestones, filters.subdivisionId, filters.q, subsMap, msNumber]);
 
   // Arrastre: se calcula el desplazamiento en días y se guarda al soltar.
   useEffect(() => {
@@ -107,6 +136,7 @@ export function PlanView() {
     }
     return [s, en];
   };
+  const msDate = (m: Milestone) => (drag?.kind === 'milestone' && drag.id === m.id ? addDays(m.date, drag.delta) : m.date);
 
   function commit(d: Drag) {
     const ents = useProject.getState().entities;
@@ -124,24 +154,43 @@ export function PlanView() {
     patch('task', d.id, { start: s === en && !t.start ? null : s, due: en });
   }
 
-  // Cabecera: meses arriba; días (o semanas) abajo.
+  // Cabecera de tres filas: año; trimestre o mes; mes, semana o día.
   const header = useMemo(() => {
-    const months: { label: string; left: number; w: number }[] = [];
-    const ticks: { label: string; left: number; today?: boolean }[] = [];
+    type Cell = { label: string; left: number; w: number; strong?: boolean; today?: boolean };
+    const rows: Cell[][] = [[], [], []];
+    const lines: { left: number; strong: boolean }[] = [];
+    const push = (row: Cell[], label: string, i: number, extra: Partial<Cell> = {}) => {
+      const prev = row.at(-1);
+      if (prev) prev.w = i * dayW - prev.left;
+      row.push({ label, left: i * dayW, w: 0, ...extra });
+    };
     for (let i = 0; i < days; i++) {
       const d = addDays(from, i);
       const dt = parseDate(d);
-      if (i === 0 || dt.getDate() === 1) {
-        const label = dt.toLocaleDateString('es-ES', { month: zoom === 'week' ? 'long' : 'short', year: 'numeric' });
-        months.push({ label: label.charAt(0).toUpperCase() + label.slice(1), left: i * dayW, w: 0 });
+      const first = i === 0;
+      const newYear = dt.getMonth() === 0 && dt.getDate() === 1;
+      const newMonth = dt.getDate() === 1;
+      if (first || newYear) push(rows[0]!, String(dt.getFullYear()), i, { strong: true });
+      if (zoom === 'month') {
+        if (first || (newMonth && dt.getMonth() % 3 === 0)) push(rows[1]!, `T${Math.floor(dt.getMonth() / 3) + 1}`, i);
+        if (first || newMonth) push(rows[2]!, MONTH_INITIAL[dt.getMonth()]!, i);
+      } else {
+        if (first || newMonth) {
+          const m = dt.toLocaleDateString('es-ES', { month: zoom === 'day' ? 'long' : 'short' }).replace('.', '');
+          push(rows[1]!, m.charAt(0).toUpperCase() + m.slice(1), i);
+        }
+        if (zoom === 'day') push(rows[2]!, String(dt.getDate()), i, { today: d === now });
+        else if (first || dt.getDay() === 1) push(rows[2]!, String(dt.getDate()), i, { today: monday(now) === d });
       }
-      if (zoom === 'week' || dt.getDay() === 1) ticks.push({ label: String(dt.getDate()), left: i * dayW, today: d === now });
+      if (!first && (newYear || (newMonth && zoom !== 'day'))) lines.push({ left: i * dayW, strong: newYear });
     }
-    months.forEach((m, i) => { m.w = (months[i + 1]?.left ?? days * dayW) - m.left; });
-    return { months, ticks };
+    for (const row of rows) { const last = row.at(-1); if (last) last.w = days * dayW - last.left; }
+    return { rows, lines };
   }, [from, days, dayW, zoom, now]);
 
-  const bg = { backgroundImage: `repeating-linear-gradient(90deg, transparent 0 ${5 * dayW}px, var(--gantt-weekend) ${5 * dayW}px ${7 * dayW}px)`, width };
+  const weekend = zoom === 'day'
+    ? { backgroundImage: `repeating-linear-gradient(90deg, transparent 0 ${5 * dayW}px, var(--gantt-weekend) ${5 * dayW}px ${7 * dayW}px)` }
+    : undefined;
   const todayLeft = x(now) + dayW / 2;
   const slipped = milestones.filter((m) => !m.done && slipDays(m) > 0).length;
 
@@ -149,11 +198,10 @@ export function PlanView() {
     <div className={`view plan-view${drag ? ' dragging' : ''}`}>
       <div className="view-head">
         <h1>Planificación</h1>
-        <span className="muted">{tasks.length} tareas · {milestones.length} hitos</span>
+        <span className="muted">{tasks.length} tareas · {milestones.length} hitos{slipped ? ` · ${slipped} ${slipped === 1 ? 'hito retrasado' : 'hitos retrasados'}` : ''}</span>
         <div className="view-tools">
           <div className="segmented" role="radiogroup" aria-label="Escala">
-            <button role="radio" aria-checked={zoom === 'week'} className={zoom === 'week' ? 'on' : ''} onClick={() => setZoom('week')}>Días</button>
-            <button role="radio" aria-checked={zoom === 'month'} className={zoom === 'month' ? 'on' : ''} onClick={() => setZoom('month')}>Semanas</button>
+            {ZOOMS.map((z) => <button key={z.id} role="radio" aria-checked={zoom === z.id} className={zoom === z.id ? 'on' : ''} onClick={() => setZoom(z.id)}>{z.label}</button>)}
           </div>
           <button className="btn" onClick={scrollToToday}>Hoy</button>
           <button className="btn" onClick={() => editRecord({ kind: 'milestone' })}><Icon name="flag" size={14} /> Hito</button>
@@ -162,89 +210,95 @@ export function PlanView() {
       </div>
 
       <div className="gantt" ref={scroller}>
-        <div className="gantt-inner" style={{ width: LABEL_W + width }}>
+        <div className="gantt-inner" style={{ width: TABLE_W + width }}>
           <div className="gantt-head">
-            <div className="gantt-label head" />
+            <div className="gantt-table head">
+              <span className="c-wbs">EDT</span><span className="c-name">Tarea / hito</span><span className="c-date">Inicio</span><span className="c-date">Fin</span><span className="c-dur">Dur.</span>
+            </div>
             <div className="gantt-scale" style={{ width }}>
-              <div className="gantt-months">{header.months.map((m) => <span key={m.left} style={{ left: m.left, width: m.w }}>{m.label}</span>)}</div>
-              <div className="gantt-ticks">{header.ticks.map((t) => <span key={t.left} className={t.today ? 'today' : ''} style={{ left: t.left, width: zoom === 'week' ? dayW : 7 * dayW }}>{t.label}</span>)}</div>
+              {header.rows.map((row, ri) => (
+                <div key={ri} className={`gantt-hrow r${ri}`}>
+                  {row.map((c) => <span key={c.left} className={`${c.strong ? 'strong' : ''}${c.today ? ' today' : ''}`} style={{ left: c.left, width: c.w }}>{c.w >= 12 || ri === 2 ? c.label : ''}</span>)}
+                </div>
+              ))}
             </div>
           </div>
 
           <div className="gantt-body">
-            <div className="gantt-today" style={{ left: LABEL_W + todayLeft }} />
-            {info?.end && <div className="gantt-end" style={{ left: LABEL_W + x(info.end) + dayW }} title={`Fin previsto del proyecto: ${fmtShort(info.end)}`} />}
-
-            <div className="gantt-row milestones">
-              <div className="gantt-label"><Icon name="flag" size={14} /><strong>Hitos</strong></div>
-              <div className="gantt-track" style={bg}>
-                {milestones.map((m) => {
-                  const date = drag?.kind === 'milestone' && drag.id === m.id ? addDays(m.date, drag.delta) : m.date;
-                  const slip = m.baseline ? diffDays(m.baseline, date) : 0;
-                  const late = !m.done && date < now;
-                  return (
-                    <div key={m.id} className={`gantt-ms${m.done ? ' done' : ''}${late ? ' late' : ''}`} style={{ left: x(date) + dayW / 2 }}
-                      title={`${m.name} · ${fmtShort(date)}${m.baseline && slip ? ` (comprometido: ${fmtShort(m.baseline)})` : ''}`}
-                      onPointerDown={(e) => startDrag(e, 'milestone', m.id, 'move')}
-                      onClick={() => { if (!dragged.current) editRecord({ kind: 'milestone', id: m.id }); }}>
-                      {m.baseline && slip !== 0 && <span className="gantt-baseline" style={{ left: -slip * dayW }} />}
-                      <span className="diamond" />
-                      <span className="gantt-ms-label">{m.name}{slip > 0 && !m.done ? <em> +{slip} d</em> : null}</span>
-                    </div>
-                  );
-                })}
-                {!milestones.length && <button className="link small gantt-hint" style={{ left: x(now) + 12 }} onClick={() => editRecord({ kind: 'milestone' })}>Añadir el primer hito</button>}
-              </div>
-            </div>
+            {header.lines.map((l) => <div key={l.left} className={`gantt-vline${l.strong ? ' strong' : ''}`} style={{ left: TABLE_W + l.left }} />)}
+            <div className="gantt-today" style={{ left: TABLE_W + todayLeft }}><span>Hoy {fmtTable(now)}</span></div>
+            {info?.end && <div className="gantt-end" style={{ left: TABLE_W + x(info.end) + dayW }} title={`Fin previsto del proyecto: ${fmtLong(info.end)}`} />}
 
             {groups.map((g) => {
               const key = g.id ?? 'none';
-              const dated = g.tasks.map(span).filter((s): s is [DateStr, DateStr] => !!s);
-              const gs = dated.length ? dated.map((s) => s[0]).sort()[0]! : null;
-              const ge = dated.length ? dated.map((s) => s[1]).sort().at(-1)! : null;
-              const p = progress(g.tasks);
+              const spans = g.lines.map((l) => (l.kind === 'task' ? span(l.t) : [msDate(l.m), msDate(l.m)] as [DateStr, DateStr])).filter((s): s is [DateStr, DateStr] => !!s);
+              const gs = spans.length ? spans.map((s) => s[0]).sort()[0]! : null;
+              const ge = spans.length ? spans.map((s) => s[1]).sort().at(-1)! : null;
               return (
                 <div key={key} className="gantt-group">
                   <div className="gantt-row group">
-                    <button className="gantt-label" onClick={() => setClosed((c) => ({ ...c, [key]: !c[key] }))}>
-                      <span className={`chev${closed[key] ? '' : ' open'}`}>›</span>
-                      <span className="swatch" style={{ background: g.color }} />
-                      <strong>{g.name}</strong>
-                      <span className="muted">{p.total ? `${p.pct} %` : ''}</span>
-                      <span className="group-add" role="button" title="Nueva tarea en esta subdivisión"
-                        onClick={(e) => { e.stopPropagation(); newTask({ subdivisionId: g.id }); }}><Icon name="plus" size={13} /></span>
-                    </button>
-                    <div className="gantt-track" style={bg}>
-                      {gs && ge && (
-                        <div className="gantt-summary" style={{ left: x(gs), width: (diffDays(gs, ge) + 1) * dayW }}>
-                          <span style={{ width: `${p.pct}%` }} />
-                        </div>
-                      )}
+                    <div className="gantt-table" role="button" onClick={() => setClosed((c) => ({ ...c, [key]: !c[key] }))}>
+                      <span className="c-wbs">{g.wbs}</span>
+                      <span className="c-name"><span className={`chev${closed[key] ? '' : ' open'}`}>›</span><span className="swatch" style={{ background: g.color }} /><strong>{g.name}</strong>
+                        <span className="group-add" role="button" title="Nueva tarea en esta subdivisión" onClick={(e) => { e.stopPropagation(); newTask({ subdivisionId: g.id }); }}><Icon name="plus" size={13} /></span>
+                      </span>
+                      <span className="c-date">{gs ? fmtTable(gs) : ''}</span><span className="c-date">{ge ? fmtTable(ge) : ''}</span><span className="c-dur">{gs && ge ? fmtDur(gs, ge) : ''}</span>
+                    </div>
+                    <div className="gantt-track" style={{ width, ...weekend }}>
+                      {gs && ge && <div className="gantt-summary" style={{ left: x(gs), width: (diffDays(gs, ge) + 1) * dayW }} />}
                     </div>
                   </div>
-                  {!closed[key] && g.tasks.map((t) => {
+                  {!closed[key] && g.lines.map((l) => {
+                    if (l.kind === 'milestone') {
+                      const m = l.m;
+                      const date = msDate(m);
+                      const slip = m.baseline ? diffDays(m.baseline, date) : 0;
+                      const late = !m.done && date < now;
+                      return (
+                        <div key={m.id} className={`gantt-row ms${m.done ? ' done' : ''}${late ? ' late' : ''}`} data-milestone={m.id}>
+                          <div className="gantt-table" role="button" onClick={() => editRecord({ kind: 'milestone', id: m.id })}>
+                            <span className="c-wbs"><strong>{l.wbs}</strong></span>
+                            <span className="c-name"><em>{m.name}</em>{late && <span className="late small">vencido</span>}</span>
+                            <span className="c-date">{fmtTable(date)}</span><span className="c-date">{fmtTable(date)}</span><span className="c-dur">0 d</span>
+                          </div>
+                          <div className="gantt-track" style={{ width, ...weekend }}>
+                            {m.baseline && slip !== 0 && <span className="gantt-baseline" style={{ left: x(m.baseline) + dayW / 2 }} title={`Fecha comprometida: ${fmtLong(m.baseline)}`} />}
+                            <div className="gantt-ms" style={{ left: x(date) + dayW / 2 }}
+                              title={`${m.name} · ${fmtLong(date)}${m.baseline && slip ? ` (comprometido: ${fmtLong(m.baseline)})` : ''}`}
+                              onPointerDown={(e) => startDrag(e, 'milestone', m.id, 'move')}
+                              onClick={() => { if (!dragged.current) editRecord({ kind: 'milestone', id: m.id }); }}>
+                              <span className="gantt-ms-label"><strong>{l.wbs}</strong> {fmtLong(date)}{slip > 0 && !m.done ? <em> +{slip} d</em> : null}</span>
+                              <span className="diamond" />
+                            </div>
+                          </div>
+                        </div>
+                      );
+                    }
+                    const t = l.t;
                     const sp = span(t);
                     const who = assignees(t).map((id) => personLabel(people[id]));
                     const late = t.due && t.due < now && t.status !== 'hecha';
+                    const w = sp ? (diffDays(sp[0], sp[1]) + 1) * dayW : 0;
                     return (
                       <div key={t.id} className="gantt-row" data-task={t.id} onContextMenu={(e) => openMenu(e, 'task', t.id)}>
-                        <button className="gantt-label task" onClick={() => editTask(t.id)} title={`${t.name} · ${STATUS[t.status]}`}>
-                          <span className={`st-dot ${t.status}`} />
-                          <span className="name">{t.name || 'Sin nombre'}</span>
-                          {late && <span className="late small">vencida</span>}
-                        </button>
-                        <div className="gantt-track" style={bg}>
+                        <div className="gantt-table task" role="button" onClick={() => editTask(t.id)} title={`${t.name} · ${STATUS[t.status]}`}>
+                          <span className="c-wbs">{l.wbs}</span>
+                          <span className="c-name"><span className={`name${t.criticality === 'critica' ? ' crit-name' : ''}`}>{t.name || 'Sin nombre'}</span>{late && <span className="late small">vencida</span>}</span>
+                          <span className="c-date">{sp ? fmtTable(sp[0]) : '—'}</span><span className="c-date">{sp ? fmtTable(sp[1]) : '—'}</span><span className="c-dur">{sp ? fmtDur(sp[0], sp[1]) : ''}</span>
+                        </div>
+                        <div className="gantt-track" style={{ width, ...weekend }}>
                           {sp ? (
-                            <div className={`gantt-bar st-bg ${t.status}${t.criticality === 'critica' ? ' critical' : ''}${drag?.id === t.id ? ' active' : ''}`}
-                              style={{ left: x(sp[0]), width: (diffDays(sp[0], sp[1]) + 1) * dayW }}
-                              title={`${t.name}\n${fmtShort(sp[0])} – ${fmtShort(sp[1])}${who.length ? `\n${who.join(', ')}` : ''}`}
+                            <div className={`gantt-bar fill ${t.status}${t.criticality === 'critica' ? ' critical' : ''}${late ? ' late' : ''}${drag?.id === t.id ? ' active' : ''}`}
+                              style={{ left: x(sp[0]), width: w }}
+                              title={`${t.name}\n${fmtLong(sp[0])} – ${fmtLong(sp[1])} · ${STATUS[t.status]}${who.length ? `\n${who.join(', ')}` : ''}`}
                               onPointerDown={(e) => startDrag(e, 'task', t.id, 'move')}
                               onClick={() => { if (!dragged.current) editTask(t.id); }}>
                               <span className="gantt-handle l" onPointerDown={(e) => startDrag(e, 'task', t.id, 'start')} />
-                              <span className="gantt-bar-label">{who.length ? who.join(', ') : ''}</span>
+                              {t.criticality === 'critica' && w > 70 && <span className="gantt-bar-tag">CRÍTICA</span>}
                               <span className="gantt-handle r" onPointerDown={(e) => startDrag(e, 'task', t.id, 'end')} />
                             </div>
                           ) : <span className="muted small gantt-nodate" style={{ left: x(now) + 12 }}>Sin fechas</span>}
+                          {sp && who.length > 0 && <span className="gantt-who" style={{ left: x(sp[0]) + w + 6 }}>{who.join(', ')}</span>}
                         </div>
                       </div>
                     );
@@ -256,12 +310,17 @@ export function PlanView() {
           </div>
         </div>
       </div>
-      <p className="cal-legend">
-        <span><span className="diamond inline" /> Hito</span>
-        <span><span className="gantt-baseline inline" /> Fecha comprometida</span>
-        <span>Arrastra una barra para moverla; sus bordes cambian inicio y fin.</span>
-        {slipped > 0 && <span className="late">{slipped} {slipped === 1 ? 'hito retrasado' : 'hitos retrasados'} sobre lo comprometido</span>}
-      </p>
+
+      <div className="gantt-legend" aria-label="Leyenda">
+        <span className="lg-title">Leyenda</span>
+        {(Object.keys(STATUS) as Task['status'][]).map((k) => <span key={k}><span className={`lg-bar fill ${k}`} />{STATUS[k]}</span>)}
+        <span><span className="lg-bar fill pendiente critical" />Crítica</span>
+        <span><span className="lg-summary" />Subdivisión</span>
+        <span><span className="diamond" />Hito</span>
+        <span><span className="gantt-baseline inline" />Fecha comprometida</span>
+        <span><span className="lg-today" />Hoy</span>
+        <span className="lg-hint">Arrastra una barra o un hito para moverlo; los bordes cambian inicio y fin.</span>
+      </div>
     </div>
   );
 }

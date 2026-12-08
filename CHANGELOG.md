@@ -8,18 +8,20 @@ Todos los cambios de Manage, la versión más nueva arriba. Las descargas de cad
 - La app pasa a llamarse **Manage**: nombre, icono, menús, ventana, instaladores y tipo de fichero. Los proyectos `.manage` se abren igual.
 - Al arrancar por primera vez, la versión nueva copia los proyectos recientes y las copias de trabajo de la anterior (incluidos los cambios aún sin publicar). En Windows se instala como una app nueva: después se puede desinstalar «IMPLANTA Manage» desde Configuración › Aplicaciones.
 
-### Estilo más sobrio
-- Grises neutros, un único color de acento (índigo apagado) y colores apagados para estados, subdivisiones y personas. El color queda para lo que significa algo: retrasos, bloqueos y riesgos.
-- **Claro** es ahora el tema por defecto (híbrido y oscuro siguen en Opciones).
-- Los colores de subdivisiones, personas y empresas de la paleta anterior se pasan a su tono apagado al abrir el proyecto.
+### Estilo técnico, en blanco y negro
+- Aspecto de roadmap de ingeniería: blanco, negro y grises, reglas negras bajo las cabeceras, bandas grises para las subdivisiones, esquinas rectas y tipografía Helvetica/Arial.
+- El estado se distingue por **trama** y no por color: vacío (sin iniciar), rayado (en curso), punteado (bloqueada) y gris (completada). Lo mismo en tareas, calendario y planificación, con leyenda.
+- El rojo queda solo para lo vencido o bloqueado. Los colores de subdivisión y persona se quedan en una marca pequeña (y la paleta anterior pasa a tonos apagados al abrir el proyecto).
+- El estado del proyecto se ve como círculo vacío (en plazo), medio lleno (en riesgo) o rojo (comprometido).
+- **Claro** es ahora el tema por defecto (híbrido y oscuro siguen en Opciones, también en blanco y negro).
 
 ### Para llevar el proyecto
 - **Resumen** (⌘1), la vista con la que se abre el proyecto: estado verde / ámbar / rojo que pone el responsable junto al que sugieren los datos y por qué; avance frente al plazo transcurrido; vencidas, bloqueadas, riesgos, incidencias, presupuesto gastado y próximo hito; lo que pide atención, hitos, carga de cada persona, avance por subdivisión, riesgos y decisiones recientes.
 - **Ficha del proyecto**: cliente, responsable, objetivo e inicio y fin previstos.
-- **Planificación** (⌘3): diagrama de Gantt por subdivisión con los hitos arriba, la línea de hoy y el fin previsto. Arrastrar una barra la mueve; sus bordes cambian inicio y fin. Escala de días o de semanas.
+- **Planificación** (⌘3): roadmap con tabla EDT (1, 1.1, M1…), inicio, fin y duración; barras por estado, barra de resumen por subdivisión, hitos como rombos con su fecha, línea de hoy y leyenda. Arrastrar una barra o un hito lo mueve; los bordes cambian inicio y fin. Escala de días, semanas o meses (año, trimestre y mes).
 - **Hitos** (⇧⌘M) con fecha comprometida: si un hito se mueve, se ve cuántos días se ha desviado.
 - **Riesgos y decisiones** (⌘6): riesgos con probabilidad × impacto y su matriz, incidencias con responsable y cómo se resuelven, y registro de decisiones (qué, por qué, quién y cuándo).
-- **Informe de estado** (⌘P): lo hecho en la semana, lo de las próximas dos, hitos, problemas, riesgos y decisiones. Se imprime o se guarda en PDF, o se copia en texto para pegarlo en un correo o en Teams. Con una subdivisión filtrada, el informe es solo de ella.
+- **Informe de estado** (⌘P), con aspecto de documento en blanco y negro: tabla de cifras, línea de tiempo de hitos con la fecha de hoy, lo hecho en la semana, lo de las próximas dos, problemas, riesgos y decisiones. Se imprime o se guarda en PDF, o se copia en texto para pegarlo en un correo o en Teams. Con una subdivisión filtrada, el informe es solo de ella.
 - El panel lateral agrupa las vistas en **Trabajo** y **Control**. Los atajos cambian: ⌘1 Resumen, ⌘2 Tareas, ⌘3 Planificación, ⌘4 Calendario, ⌘5 Recordatorios, ⌘6 Riesgos y decisiones, ⌘7 Gastos, ⌘8 Documentación, ⌘9 Equipo.
 
 ### Excel
