@@ -25,4 +25,19 @@ describe('informe de estado', () => {
     expect(text).toContain('Cliente: ACME');
     expect(text).toContain('Retraso de cuadros');
   });
+
+  it('con una subdivisión filtrada no cuenta lo de la general', () => {
+    const e = emptyEntities();
+    e.subdivision.g = { id: 'g', name: 'General', color: '', order: 0, general: true };
+    e.subdivision.a = { id: 'a', name: 'Sala A', color: '', order: 1 };
+    const base = { description: '', criticality: 'media' as const, assigneeId: null, start: null, createdAt: 0, status: 'pendiente' as const };
+    e.task.t1 = { ...base, id: 't1', name: 'Gestión', subdivisionId: 'g', due: '2026-12-10' };
+    e.task.t2 = { ...base, id: 't2', name: 'Racks', subdivisionId: 'a', due: '2026-12-11' };
+    e.task.t3 = { ...base, id: 't3', name: 'Suelta', subdivisionId: null, due: '2026-12-12' };
+    e.closure.c = { id: 'c', type: 'festivo', title: 'Inmaculada', from: '2026-12-08', to: '2026-12-08', subdivisionId: null, createdAt: 0 };
+    const a = buildReport('Obra', e, '2026-12-08', 'a');
+    expect(a.total).toBe(1);
+    expect(a.next.map((l) => l.text)).toEqual(['No laborable: Inmaculada', 'Racks']);
+    expect(buildReport('Obra', e, '2026-12-08', 'g').total).toBe(3);
+  });
 });

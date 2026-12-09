@@ -3,11 +3,12 @@
  * a partir de los datos del proyecto; la vista lo enseña para imprimir (o guardar en PDF) y
  * `reportText` lo da en texto para pegarlo en un correo o en Teams.
  */
+import { closureLabel, closureVisible } from './closures';
 import { addDays, fmtShort } from './dates';
 import { elapsedPct, isOverdue, progress, slipDays, suggestHealth, type HealthSuggestion } from './health';
 import { fmtEur, orderTotals, sumTotals } from './money';
 import {
-  assignees, HEALTH, isGeneral, PROJECT_INFO_ID, RISK_TYPE, riskScore, scoreLevel, LEVEL,
+  assignees, CLOSURE_TYPE, HEALTH, isGeneral, PROJECT_INFO_ID, RISK_TYPE, riskScore, scoreLevel, LEVEL,
   type DateStr, type Entities, type Health, type ProjectInfo,
 } from './model';
 
@@ -35,7 +36,7 @@ export interface Report {
 }
 
 export function buildReport(name: string, e: Entities, today: DateStr, subdivisionId: string | null = null): Report {
-  const inSub = (id: string | null) => !subdivisionId || id === subdivisionId || isGeneral(e.subdivision[subdivisionId]) || isGeneral(e.subdivision[id ?? '']);
+  const inSub = (id: string | null) => !subdivisionId || id === subdivisionId || isGeneral(e.subdivision[subdivisionId]);
   const tasks = Object.values(e.task).filter((t) => inSub(t.subdivisionId));
   const milestones = Object.values(e.milestone).filter((m) => inSub(m.subdivisionId)).sort((a, b) => a.date.localeCompare(b.date));
   const risks = Object.values(e.risk).filter((r) => inSub(r.subdivisionId));
@@ -55,6 +56,9 @@ export function buildReport(name: string, e: Entities, today: DateStr, subdivisi
       .map((t) => ({ d: t.due!, line: { text: t.name, meta: meta(fmtShort(t.due!), sub(t.subdivisionId), who(assignees(t))) } as ReportLine })),
     ...milestones.filter((m) => !m.done && m.date >= today && m.date <= in14)
       .map((m) => ({ d: m.date, line: { text: `Hito: ${m.name}`, meta: meta(fmtShort(m.date), sub(m.subdivisionId)) } as ReportLine })),
+    ...Object.values(e.closure).filter((c) => closureVisible(c, subdivisionId, e.subdivision) && c.to >= today && c.from <= in14)
+      .map((c) => ({ d: c.from, line: { text: `No laborable: ${closureLabel(c)}`,
+        meta: meta(c.from === c.to ? fmtShort(c.from) : `${fmtShort(c.from)} – ${fmtShort(c.to)}`, CLOSURE_TYPE[c.type].toLowerCase(), sub(c.subdivisionId)) } as ReportLine })),
   ].sort((a, b) => a.d.localeCompare(b.d)).map((x) => x.line);
 
   const milestoneLines = milestones.map((m): ReportLine => {

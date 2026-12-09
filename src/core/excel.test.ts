@@ -31,6 +31,7 @@ function sample(): Entities {
   e.risk.i = { id: 'i', type: 'incidencia', title: 'Sin acceso a la sala', description: 'El cliente no da llaves', probability: 2, impact: 3, ownerId: null, status: 'mitigando',
     response: '', due: null, subdivisionId: null, createdAt: 1 };
   e.decision.d = { id: 'd', title: 'Se adelanta la FAT', description: 'Por la entrega', decidedBy: 'Cliente', date: '2026-11-02', subdivisionId: null, createdAt: 1 };
+  e.closure.c = { id: 'c', type: 'sin_acceso', title: 'Parada de planta', from: '2026-11-20', to: '2026-11-22', subdivisionId: 'n', createdAt: 1 };
   return e;
 }
 
@@ -58,6 +59,7 @@ describe('Excel', () => {
     };
     expect(noTime(got['task:t1'])).toEqual(e.task.t1);
     expect(got['reminder:r']).toEqual(e.reminder.r);
+    expect(noTime(got['closure:c'])).toEqual(e.closure.c);
     expect(got['subdivision:g']).toEqual(e.subdivision.g);
     expect(got['person:a']).toEqual(e.person.a);
     expect(got['person:l']).toEqual(e.person.l);

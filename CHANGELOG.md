@@ -22,10 +22,12 @@ Todos los cambios de Manage, la versión más nueva arriba. Las descargas de cad
 - **Hitos** (⇧⌘M) con fecha comprometida: si un hito se mueve, se ve cuántos días se ha desviado.
 - **Riesgos y decisiones** (⌘6): riesgos con probabilidad × impacto y su matriz, incidencias con responsable y cómo se resuelven, y registro de decisiones (qué, por qué, quién y cuándo).
 - **Informe de estado** (⌘P), con aspecto de documento en blanco y negro: tabla de cifras, línea de tiempo de hitos con la fecha de hoy, lo hecho en la semana, lo de las próximas dos, problemas, riesgos y decisiones. Se imprime o se guarda en PDF, o se copia en texto para pegarlo en un correo o en Teams. Con una subdivisión filtrada, el informe es solo de ella.
+- **Días no laborables**: festivos, cierres y días en que el equipo no puede ir, de un día o de un tramo, para todo el proyecto o para una subdivisión. Se ven tramados en el calendario (con su motivo) y en la planificación (columna tramada y marca en la escala), se pueden ocultar con la casilla «No laborables» y salen en las próximas dos semanas del informe.
+- **Filtrar por una subdivisión enseña solo esa subdivisión**: lo de General ya no aparece ni cuenta (tampoco en el Resumen ni en el informe). Filtrar por General sigue enseñando todo el proyecto.
 - El panel lateral agrupa las vistas en **Trabajo** y **Control**. Los atajos cambian: ⌘1 Resumen, ⌘2 Tareas, ⌘3 Planificación, ⌘4 Calendario, ⌘5 Recordatorios, ⌘6 Riesgos y decisiones, ⌘7 Gastos, ⌘8 Documentación, ⌘9 Equipo.
 
 ### Excel
-- Hojas nuevas **Hitos**, **Riesgos** (con las incidencias) y **Decisiones**, que también se importan.
+- Hojas nuevas **Hitos**, **Riesgos** (con las incidencias), **Decisiones** y **No laborables**, que también se importan.
 
 ## 0.4.0 · 2026-11-03
 

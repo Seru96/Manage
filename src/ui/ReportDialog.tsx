@@ -89,7 +89,7 @@ const fmtLong = (d: string) => parseDate(d).toLocaleDateString('es-ES', { day: '
 function MilestoneStrip({ entities, subdivisionId, today: now }: { entities: Entities; subdivisionId: string | null; today: string }) {
   const info = entities.projectInfo[PROJECT_INFO_ID];
   const ms = Object.values(entities.milestone)
-    .filter((m) => !subdivisionId || !m.subdivisionId || m.subdivisionId === subdivisionId || isGeneral(entities.subdivision[subdivisionId]))
+    .filter((m) => !subdivisionId || m.subdivisionId === subdivisionId || isGeneral(entities.subdivision[subdivisionId]))
     .sort((a, b) => a.date.localeCompare(b.date));
   if (!ms.length) return null;
   const dates = [now, ...ms.map((m) => m.date), info?.start, info?.end].filter((d): d is string => !!d).sort();

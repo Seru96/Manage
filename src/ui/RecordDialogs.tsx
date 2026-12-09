@@ -1,9 +1,9 @@
 import { useEffect, useState } from 'react';
-import { fmtShort, today } from '../core/dates';
+import { diffDays, fmtShort, today } from '../core/dates';
 import { slipDays } from '../core/health';
 import {
-  LEVEL, newId, PROJECT_INFO_ID, RISK_STATUS, RISK_TYPE, riskScore, scoreLevel,
-  type Decision, type Level, type Milestone, type ProjectInfo, type Risk, type RiskStatus, type RiskType,
+  CLOSURE_HINT, CLOSURE_TYPE, isGeneral, LEVEL, newId, PROJECT_INFO_ID, RISK_STATUS, RISK_TYPE, riskScore, scoreLevel,
+  type Closure, type ClosureType, type Decision, type Level, type Milestone, type ProjectInfo, type Risk, type RiskStatus, type RiskType,
 } from '../core/model';
 import { backend } from '../platform/backend';
 import { remove, upsert, useProject } from '../store/project';
@@ -23,7 +23,8 @@ export function RecordDialog() {
   const key = `${editing.kind}:${editing.id ?? 'new'}`;
   return editing.kind === 'milestone' ? <MilestoneForm key={key} id={editing.id} draft={editing.draft} />
     : editing.kind === 'risk' ? <RiskForm key={key} id={editing.id} draft={editing.draft} />
-      : <DecisionForm key={key} id={editing.id} draft={editing.draft} />;
+      : editing.kind === 'closure' ? <ClosureForm key={key} id={editing.id} draft={editing.draft} />
+        : <DecisionForm key={key} id={editing.id} draft={editing.draft} />;
 }
 
 function Shell({ title, isNew, canSave, onSave, onDelete, children }: {
@@ -57,7 +58,7 @@ function SubSelect({ value, onChange }: { value: string | null; onChange: (id: s
   );
 }
 
-const askDelete = async (what: string, kind: 'milestone' | 'risk' | 'decision', id: string) => {
+const askDelete = async (what: string, kind: 'milestone' | 'risk' | 'decision' | 'closure', id: string) => {
   if (!(await backend.ask(`¿Borrar ${what}?`))) return;
   remove(kind, id);
   closeRecordEditor();
@@ -94,6 +95,44 @@ function MilestoneForm({ id, draft }: { id?: string; draft?: Partial<Milestone> 
         </p>
       )}
       <label className="check"><input type="checkbox" checked={m.done} onChange={(e) => set({ done: e.target.checked })} /> Cumplido</label>
+    </Shell>
+  );
+}
+
+function ClosureForm({ id, draft }: { id?: string; draft?: Partial<Closure> }) {
+  const existing = useProject((s) => (id ? s.entities.closure[id] : undefined));
+  const filterSub = useView((s) => s.filters.subdivisionId);
+  const subsMap = useProject((s) => s.entities.subdivision);
+  const [c, setC] = useState<Closure>(() => existing ? { ...existing } : {
+    id: newId(), type: 'festivo', title: '', from: today(), to: today(),
+    subdivisionId: filterSub && !isGeneral(subsMap[filterSub]) ? filterSub : null, createdAt: Date.now(), ...draft,
+  });
+  const set = (p: Partial<Closure>) => setC({ ...c, ...p });
+  const days = diffDays(c.from, c.to) + 1;
+  return (
+    <Shell title={existing ? 'Editar día no laborable' : 'Nuevo día no laborable'} isNew={!existing} canSave={!!c.from && c.to >= c.from}
+      onSave={() => upsert('closure', { ...c, title: c.title.trim() })}
+      onDelete={() => void askDelete(`«${c.title || CLOSURE_TYPE[c.type]}»`, 'closure', c.id)}>
+      <div className="segmented" role="radiogroup" aria-label="Tipo">
+        {(Object.keys(CLOSURE_TYPE) as ClosureType[]).map((k) => (
+          <button key={k} type="button" role="radio" aria-checked={c.type === k} className={c.type === k ? 'on' : ''} onClick={() => set({ type: k })}>{CLOSURE_TYPE[k]}</button>
+        ))}
+      </div>
+      <p className="muted small">{CLOSURE_HINT[c.type]}.</p>
+      <label className="field">Motivo
+        <input autoFocus value={c.title} onChange={(e) => set({ title: e.target.value })}
+          placeholder={c.type === 'festivo' ? 'Navidad, fiesta local…' : c.type === 'cierre' ? 'Cierre de fábrica, inventario…' : 'Sin permiso de acceso, equipo en otra obra…'} />
+      </label>
+      <div className="field-row">
+        <label className="field">Desde
+          <input type="date" value={c.from} onChange={(e) => e.target.value && set({ from: e.target.value, to: c.to < e.target.value ? e.target.value : c.to })} />
+        </label>
+        <label className="field">Hasta
+          <input type="date" value={c.to} min={c.from} onChange={(e) => e.target.value && set({ to: e.target.value })} />
+        </label>
+      </div>
+      <SubSelect value={c.subdivisionId} onChange={(subdivisionId) => set({ subdivisionId })} />
+      <p className="muted small">{days} {days === 1 ? 'día' : 'días'}. Se marcan en el calendario y en la planificación; «Todo el proyecto» sale con cualquier filtro.</p>
     </Shell>
   );
 }

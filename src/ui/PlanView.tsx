@@ -1,10 +1,11 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { addDays, diffDays, parseDate, today } from '../core/dates';
+import { closureDays, closureLabel, closureRuns } from '../core/closures';
 import { slipDays } from '../core/health';
-import { assignees, isGeneral, PROJECT_INFO_ID, STATUS, type DateStr, type Milestone, type Task } from '../core/model';
+import { assignees, CLOSURE_TYPE, isGeneral, PROJECT_INFO_ID, STATUS, type Closure, type DateStr, type Milestone, type Task } from '../core/model';
 import { patch, useProject } from '../store/project';
-import { inSubdivision, personLabel, useFilteredTasks, useSubdivisions } from '../store/selectors';
-import { editRecord, editTask, newTask, openMenu, useView } from '../store/view';
+import { inSubdivision, personLabel, useClosures, useFilteredTasks, useSubdivisions } from '../store/selectors';
+import { editRecord, editTask, newTask, openMenu, toggleClosures, useView } from '../store/view';
 import { Icon } from './icons';
 
 type Zoom = 'day' | 'week' | 'month';
@@ -45,6 +46,8 @@ export function PlanView() {
   const info = useProject((s) => s.entities.projectInfo[PROJECT_INFO_ID]);
   const subs = useSubdivisions();
   const filters = useView((s) => s.filters);
+  const showClosures = useView((s) => s.showClosures);
+  const closures = useClosures();
   const [zoom, setZoom] = useState<Zoom>('week');
   const [closed, setClosed] = useState<Record<string, boolean>>({});
   const [drag, setDrag] = useState<Drag | null>(null);
@@ -192,6 +195,10 @@ export function PlanView() {
     ? { backgroundImage: `repeating-linear-gradient(90deg, transparent 0 ${5 * dayW}px, var(--gantt-weekend) ${5 * dayW}px ${7 * dayW}px)` }
     : undefined;
   const todayLeft = x(now) + dayW / 2;
+  // Días no laborables: bandas tramadas de arriba abajo; en la escala, una marca que se puede pulsar.
+  const closedRuns = useMemo(() => closureRuns(closureDays(closures, from, addDays(from, days - 1))), [closures, from, days]);
+  const runTip = (r: { from: DateStr; to: DateStr; items: Closure[] }) =>
+    `${r.items.map((c) => `${CLOSURE_TYPE[c.type]}${c.title.trim() ? `: ${c.title.trim()}` : ''}`).join('\n')}\n${r.from === r.to ? fmtLong(r.from) : `${fmtLong(r.from)} – ${fmtLong(r.to)}`}`;
   const slipped = milestones.filter((m) => !m.done && slipDays(m) > 0).length;
 
   return (
@@ -204,6 +211,8 @@ export function PlanView() {
             {ZOOMS.map((z) => <button key={z.id} role="radio" aria-checked={zoom === z.id} className={zoom === z.id ? 'on' : ''} onClick={() => setZoom(z.id)}>{z.label}</button>)}
           </div>
           <button className="btn" onClick={scrollToToday}>Hoy</button>
+          <label className="check small" title="Festivos, cierres y días sin acceso del equipo"><input type="checkbox" checked={showClosures} onChange={toggleClosures} /> No laborables</label>
+          <button className="btn" onClick={() => editRecord({ kind: 'closure' })} title="Festivo, cierre o días en que el equipo no puede ir"><Icon name="calendar" size={14} /> No laborable</button>
           <button className="btn" onClick={() => editRecord({ kind: 'milestone' })}><Icon name="flag" size={14} /> Hito</button>
           <button className="btn primary" onClick={() => newTask()}><Icon name="plus" size={14} /> Nueva tarea</button>
         </div>
@@ -221,10 +230,20 @@ export function PlanView() {
                   {row.map((c) => <span key={c.left} className={`${c.strong ? 'strong' : ''}${c.today ? ' today' : ''}`} style={{ left: c.left, width: c.w }}>{c.w >= 12 || ri === 2 ? c.label : ''}</span>)}
                 </div>
               ))}
+              {closedRuns.map((r) => (
+                <span key={r.from} className="gantt-closed-mark" style={{ left: x(r.from), width: Math.max((diffDays(r.from, r.to) + 1) * dayW, 3) }}
+                  title={`${runTip(r)}\nClic para editar`} role="button" onClick={() => editRecord({ kind: 'closure', id: r.items[0]!.id })}>
+                  {(diffDays(r.from, r.to) + 1) * dayW >= 60 && <span>{r.items.map(closureLabel).join(' · ')}</span>}
+                </span>
+              ))}
             </div>
           </div>
 
           <div className="gantt-body">
+            {closedRuns.map((r) => {
+              const w = Math.max((diffDays(r.from, r.to) + 1) * dayW, 2);
+              return <div key={r.from} className={`gantt-closed ${r.items[0]!.type}`} style={{ left: TABLE_W + x(r.from), width: w }} />;
+            })}
             {header.lines.map((l) => <div key={l.left} className={`gantt-vline${l.strong ? ' strong' : ''}`} style={{ left: TABLE_W + l.left }} />)}
             <div className="gantt-today" style={{ left: TABLE_W + todayLeft }}><span>Hoy {fmtTable(now)}</span></div>
             {info?.end && <div className="gantt-end" style={{ left: TABLE_W + x(info.end) + dayW }} title={`Fin previsto del proyecto: ${fmtLong(info.end)}`} />}
@@ -319,6 +338,7 @@ export function PlanView() {
         <span><span className="diamond" />Hito</span>
         <span><span className="gantt-baseline inline" />Fecha comprometida</span>
         <span><span className="lg-today" />Hoy</span>
+        {showClosures && <span><span className="lg-closed" />No laborable</span>}
         <span className="lg-hint">Arrastra una barra o un hito para moverlo; los bordes cambian inicio y fin.</span>
       </div>
     </div>

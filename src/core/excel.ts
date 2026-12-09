@@ -2,7 +2,7 @@
  * Proyecto ⇄ libro de Excel. El libro tiene una hoja por tipo de dato y una cabecera fija,
  * así que se puede rellenar o retocar en Excel e importar de vuelta:
  *
- * Proyecto, Subdivisiones, Empresas, Equipo, Tareas, Hitos, Riesgos, Decisiones, Recordatorios,
+ * Proyecto, Subdivisiones, Empresas, Equipo, Tareas, Hitos, Riesgos, Decisiones, No laborables, Recordatorios,
  * Pedidos, Gastos, Planos y docs, Facturas y partes, Certificaciones y Asistencia (subcontratas).
  *
  * Al importar, cada fila con un ID que ya existe actualiza ese elemento; las demás crean
@@ -16,8 +16,8 @@ import { latestVersions } from './docs';
 import { orderTotals, parseMoney } from './money';
 import {
   assignees, attendanceId, autoName, CRITICALITY, DEFAULT_ACCESS_COLUMNS, DOC_STATUS, isGeneral, LINK_FORMAT, newId, PALETTE,
-  LEVEL, REMINDER_KIND, RISK_STATUS, RISK_TYPE, riskScore, STATUS, withAssignees,
-  type Level, type RiskStatus, type RiskType,
+  CLOSURE_TYPE, LEVEL, REMINDER_KIND, RISK_STATUS, RISK_TYPE, riskScore, STATUS, withAssignees,
+  type ClosureType, type Level, type RiskStatus, type RiskType,
   type AccessColumn, type Company, type Criticality, type Doc, type DocLink, type DocSection, type DocStatus, type Entities,
   type EntityTypes, type Expense, type Kind, type LinkFormat, type Order, type Person, type Reminder, type Subdivision, type Task, type TaskStatus,
 } from './model';
@@ -35,6 +35,7 @@ const SHEETS = {
   milestone: 'Hitos',
   risk: 'Riesgos',
   decision: 'Decisiones',
+  closure: 'No laborables',
   reminder: 'Recordatorios',
   order: 'Pedidos',
   expense: 'Gastos',
@@ -54,6 +55,7 @@ const H = {
   milestone: ['ID', 'Nombre', 'Descripción', 'Subdivisión', 'Fecha', 'Comprometida', 'Cumplido'],
   risk: ['ID', 'Tipo', 'Título', 'Descripción', 'Subdivisión', 'Probabilidad', 'Impacto', 'Exposición', 'Responsable', 'Respuesta', 'Revisar', 'Estado'],
   decision: ['ID', 'Fecha', 'Decisión', 'Contexto', 'Quién', 'Subdivisión'],
+  closure: ['ID', 'Tipo', 'Motivo', 'Desde', 'Hasta', 'Subdivisión'],
   order: ['ID', 'Nº pedido', 'Nombre', 'Descripción', 'Proveedor', 'Subcontrata', 'Subdivisión', 'Fecha', 'Importe', 'Gastado', 'Disponible', 'Facturado', 'Sin facturar'],
   expense: ['ID', 'Nº pedido', 'Nombre', 'Descripción', 'Fecha', 'Importe', 'Facturado', 'Nº factura', 'Jornadas', '€ por jornada'],
   plano: ['ID', 'Serie', 'Subdivisión', 'Nombre', 'Descripción', 'Versión', 'Última', 'Estado', 'Fecha', 'Word', 'Excel', 'PDF', 'Visio', 'Otro'],
@@ -117,6 +119,9 @@ export function exportWorkbook(name: string, e: Entities): XlsxSheet[] {
     { name: SHEETS.decision, header: H.decision, widths: [38, 12, 40, 50, 22, 18],
       rows: Object.values(e.decision).sort((a, b) => (a.date ?? '').localeCompare(b.date ?? ''))
         .map((d) => row([d.id, d.date ?? '', d.title, d.description, d.decidedBy, subName(d.subdivisionId)])) },
+    { name: SHEETS.closure, header: H.closure, widths: [38, 12, 34, 12, 12, 18],
+      rows: Object.values(e.closure).sort((a, b) => a.from.localeCompare(b.from))
+        .map((c) => row([c.id, CLOSURE_TYPE[c.type], c.title, c.from, c.to, subName(c.subdivisionId)])) },
     { name: SHEETS.reminder, header: H.reminder, widths: [38, 34, 17, 18, 18, 30, 7],
       rows: Object.values(e.reminder).sort((a, b) => a.at.localeCompare(b.at))
         .map((r) => row([r.id, r.title, r.at.replace('T', ' '), REMINDER_KIND[r.kind], subName(r.subdivisionId), e.task[r.taskId ?? '']?.name ?? '', yes(r.done)])) },
@@ -496,6 +501,18 @@ export function importWorkbook(sheets: SheetData[], current: Entities): ImportRe
     });
   }
 
+  // Días no laborables
+  for (const [i, r] of table(find(SHEETS.closure)).entries()) {
+    const from = date(r.Desde), to = date(r.Hasta) ?? from;
+    if (!from || !to) { if (Object.values(r).some(Boolean)) res.warnings.push(`No laborables, fila ${i + 2}: falta la fecha, se ignora.`); continue; }
+    const id = r.ID || newId();
+    const old = e.closure[id];
+    put('closure', {
+      createdAt: Date.now(), ...old, id, type: byLabel<ClosureType>(CLOSURE_TYPE, r.Tipo ?? '', old?.type ?? 'festivo'),
+      title: r.Motivo ?? old?.title ?? '', from: from <= to ? from : to, to: from <= to ? to : from, subdivisionId: subRef(r['Subdivisión']),
+    });
+  }
+
   // Asistencia de subcontratas (una fila por persona y día)
   for (const [i, r] of table(find(SHEETS.attendance)).entries()) {
     const d = date(r.Fecha);
@@ -517,6 +534,7 @@ const KIND_LABEL: Record<Kind, [string, string, boolean]> = {
   order: ['pedido', 'pedidos', true], expense: ['gasto', 'gastos', true], doc: ['documento', 'documentos', true],
   attendance: ['día de subcontrata', 'días de subcontrata', true],
   milestone: ['hito', 'hitos', true], risk: ['riesgo o incidencia', 'riesgos e incidencias', true], decision: ['decisión', 'decisiones', false],
+  closure: ['día no laborable', 'días no laborables', true],
   projectInfo: ['ficha del proyecto', 'fichas del proyecto', false],
 };
 

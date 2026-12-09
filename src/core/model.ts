@@ -240,6 +240,25 @@ export interface Decision {
   createdAt: number;
 }
 
+export type ClosureType = 'festivo' | 'cierre' | 'sin_acceso';
+export const CLOSURE_TYPE: Record<ClosureType, string> = { festivo: 'Festivo', cierre: 'Cierre', sin_acceso: 'Sin acceso' };
+export const CLOSURE_HINT: Record<ClosureType, string> = {
+  festivo: 'Fiesta nacional, autonómica o local',
+  cierre: 'La instalación o el cliente cierran',
+  sin_acceso: 'El equipo no puede ir (permisos, otra obra, parada…)',
+};
+/** Días no laborables: festivo, cierre o días en que el equipo no puede ir. De `from` a `to`, ambos incluidos. */
+export interface Closure {
+  id: string;
+  type: ClosureType;
+  title: string;
+  from: DateStr;
+  to: DateStr;
+  /** null: afecta a todo el proyecto. */
+  subdivisionId: string | null;
+  createdAt: number;
+}
+
 export type Health = 'verde' | 'ambar' | 'rojo';
 /** Ficha del proyecto (una sola fila, id fijo `PROJECT_INFO_ID`). */
 export interface ProjectInfo {
@@ -271,10 +290,11 @@ export interface EntityTypes {
   milestone: Milestone;
   risk: Risk;
   decision: Decision;
+  closure: Closure;
   projectInfo: ProjectInfo;
 }
 export type Kind = keyof EntityTypes;
-export const KINDS: Kind[] = ['subdivision', 'person', 'company', 'task', 'reminder', 'accessColumn', 'accessPerson', 'attendance', 'order', 'expense', 'doc', 'milestone', 'risk', 'decision', 'projectInfo'];
+export const KINDS: Kind[] = ['subdivision', 'person', 'company', 'task', 'reminder', 'accessColumn', 'accessPerson', 'attendance', 'order', 'expense', 'doc', 'milestone', 'risk', 'decision', 'closure', 'projectInfo'];
 
 export type Entities = { [K in Kind]: Record<string, EntityTypes[K]> };
 export const emptyEntities = (): Entities => Object.fromEntries(KINDS.map((k) => [k, {}])) as Entities;

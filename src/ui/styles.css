@@ -1058,3 +1058,29 @@ select.status.st-bg { background: var(--field-bg); border-color: var(--border); 
 .status-cell { display: flex; align-items: center; gap: 7px; min-width: 0; }
 .status-cell select.status { flex: 1; min-width: 0; }
 .group-head .group-note { text-transform: none; letter-spacing: 0; font-weight: 400; }
+
+/* Días no laborables (festivo, cierre, sin acceso): trama cruzada gris en el calendario y en el Gantt. */
+:root {
+  --closed-ink: color-mix(in srgb, var(--text) 16%, transparent);
+  --pat-closed: repeating-linear-gradient(45deg, var(--closed-ink) 0 1px, transparent 1px 6px), repeating-linear-gradient(-45deg, var(--closed-ink) 0 1px, transparent 1px 6px);
+}
+.cal-day.closed { background-color: var(--cal-other); background-image: var(--pat-closed); }
+.cal-day.closed .cal-num { color: var(--muted); }
+.cal-closed {
+  position: absolute; left: 4px; top: 4px; max-width: calc(100% - 34px); padding: 1px 5px; border: 1px solid var(--text); border-radius: 0;
+  background: var(--card); color: var(--text); font: inherit; font-size: 10px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.04em;
+  white-space: nowrap; overflow: hidden; text-overflow: ellipsis; cursor: pointer; z-index: 2; line-height: 14px;
+}
+.cal-day.closed.sin_acceso .cal-closed { border-style: dashed; }
+.cal-closed:hover { background: var(--text); color: var(--bg); }
+.st-dot.closed, .lg-closed { background-color: var(--card); background-image: var(--pat-closed); border: 1px solid var(--muted); }
+.lg-closed { width: 26px; height: 11px; }
+.gantt-closed { position: absolute; top: 0; bottom: 0; background: var(--pat-closed); border-left: 1px solid var(--closed-ink); border-right: 1px solid var(--closed-ink); z-index: 1; pointer-events: none; }
+.gantt-closed-mark {
+  position: absolute; bottom: 0; height: 20px; background-color: var(--cal-bg); background-image: var(--pat-closed); box-shadow: inset 0 -3px 0 var(--muted); cursor: pointer; z-index: 2;
+  overflow: hidden; display: flex; align-items: center; justify-content: center;
+}
+.gantt-closed-mark span { font-size: 9px; font-weight: 700; letter-spacing: 0.04em; text-transform: uppercase; white-space: nowrap; background: var(--cal-bg); padding: 0 3px; overflow: hidden; text-overflow: ellipsis; max-width: 100%; }
+.gantt-closed-mark:hover { box-shadow: inset 0 -3px 0 var(--text); }
+.view-tools .check.small { display: inline-flex; align-items: center; gap: 5px; font-size: 12px; white-space: nowrap; }
+@media print { .gantt-closed, .cal-day.closed { print-color-adjust: exact; -webkit-print-color-adjust: exact; } }

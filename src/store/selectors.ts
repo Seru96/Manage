@@ -1,6 +1,7 @@
 import { useMemo } from 'react';
+import { closureVisible } from '../core/closures';
 import { findConflicts } from '../core/conflicts';
-import { assignees, isGeneral, type Company, type Person, type Subdivision, type Task } from '../core/model';
+import { assignees, isGeneral, type Closure, type Company, type Person, type Subdivision, type Task } from '../core/model';
 import { useProject } from './project';
 import { useView, type Filters } from './view';
 
@@ -55,12 +56,12 @@ export function matches(t: Task, f: Filters, people: Record<string, Person>, sub
 }
 
 /**
- * ¿Pertenece algo de la subdivisión `own` a la elegida en el filtro? La general abarca a
- * todas: elegida, lo enseña todo; y lo suyo sale también al elegir cualquier otra.
+ * ¿Pertenece algo de la subdivisión `own` a la elegida en el filtro? Elegir la general lo
+ * enseña todo; elegir otra enseña solo lo suyo (sin lo de la general).
  */
 export function inSubdivision(own: string | null, filter: string | null, subs: Record<string, Subdivision>): boolean {
   if (!filter || own === filter) return true;
-  return isGeneral(subs[filter]) || isGeneral(subs[own ?? '']);
+  return isGeneral(subs[filter]);
 }
 
 export function useGeneralIds(): Set<string> {
@@ -82,4 +83,13 @@ export function useConflicts() {
   const tasks = useProject((s) => s.entities.task);
   const general = useGeneralIds();
   return useMemo(() => findConflicts(Object.values(tasks), general), [tasks, general]);
+}
+
+/** Días no laborables que tocan con el filtro de subdivisión (ninguno si están ocultos). */
+export function useClosures(): Closure[] {
+  const map = useProject((s) => s.entities.closure);
+  const subs = useProject((s) => s.entities.subdivision);
+  const filter = useView((s) => s.filters.subdivisionId);
+  const show = useView((s) => s.showClosures);
+  return useMemo(() => (show ? Object.values(map).filter((c) => closureVisible(c, filter, subs)) : []), [map, subs, filter, show]);
 }
