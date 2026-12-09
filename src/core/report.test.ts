@@ -39,5 +39,11 @@ describe('informe de estado', () => {
     expect(a.total).toBe(1);
     expect(a.next.map((l) => l.text)).toEqual(['No laborable: Inmaculada', 'Racks']);
     expect(buildReport('Obra', e, '2026-12-08', 'g').total).toBe(3);
+    // Ficha propia de la subdivisión: su responsable y su estado; el cliente, del proyecto.
+    e.projectInfo.project = { id: 'project', client: 'ACME', manager: 'Sergio', objective: '', start: '2026-11-01', end: '2026-12-31', health: 'verde', healthNote: '', updatedAt: 0 };
+    e.projectInfo['sub:a'] = { id: 'sub:a', client: '', manager: 'Luis', objective: 'Sala lista', start: null, end: null, health: 'rojo', healthNote: 'Falta material', updatedAt: 0 };
+    const a2 = buildReport('Obra', e, '2026-12-08', 'a');
+    expect([a2.info?.client, a2.info?.manager, a2.info?.end, a2.health]).toEqual(['ACME', 'Luis', '2026-12-31', 'rojo']);
+    expect(buildReport('Obra', e, '2026-12-08', 'g').health).toBe('verde');
   });
 });

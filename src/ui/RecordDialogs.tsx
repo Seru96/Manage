@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react';
 import { diffDays, fmtShort, today } from '../core/dates';
 import { slipDays } from '../core/health';
 import {
-  CLOSURE_HINT, CLOSURE_TYPE, isGeneral, LEVEL, newId, PROJECT_INFO_ID, RISK_STATUS, RISK_TYPE, riskScore, scoreLevel,
+  blankInfo, CLOSURE_HINT, CLOSURE_TYPE, infoId, isGeneral, LEVEL, newId, PROJECT_INFO_ID, RISK_STATUS, RISK_TYPE, riskScore, scoreLevel,
   type Closure, type ClosureType, type Decision, type Level, type Milestone, type ProjectInfo, type Risk, type RiskStatus, type RiskType,
 } from '../core/model';
 import { backend } from '../platform/backend';
@@ -232,38 +232,54 @@ function DecisionForm({ id, draft }: { id?: string; draft?: Partial<Decision> })
   );
 }
 
-/** Ficha del proyecto: cliente, responsable, objetivo y fechas de inicio y fin. */
-export function ProjectInfoDialog({ onClose }: { onClose: () => void }) {
-  const existing = useProject((s) => s.entities.projectInfo[PROJECT_INFO_ID]);
-  const [p, setP] = useState<ProjectInfo>(() => existing ? { ...existing } : {
-    id: PROJECT_INFO_ID, client: '', manager: '', objective: '', start: null, end: null, health: null, healthNote: '', updatedAt: Date.now(),
-  });
+/**
+ * Ficha del proyecto o de una subdivisión: cliente, responsable, objetivo y fechas. La de una
+ * subdivisión deja ver (en gris) lo que hereda del proyecto si se deja vacío.
+ */
+export function ProjectInfoDialog({ onClose, subdivisionId = null }: { onClose: () => void; subdivisionId?: string | null }) {
+  const infos = useProject((s) => s.entities.projectInfo);
+  const subsMap = useProject((s) => s.entities.subdivision);
+  const subs = useSubdivisions().filter((x) => !isGeneral(x));
+  const load = (sub: string | null): ProjectInfo => { const id = infoId(sub, subsMap); return { ...blankInfo(id), ...infos[id] }; };
+  const [sub, setSub] = useState<string | null>(() => (infoId(subdivisionId, subsMap) === PROJECT_INFO_ID ? null : subdivisionId));
+  const [p, setP] = useState<ProjectInfo>(() => load(sub));
+  const base = infos[PROJECT_INFO_ID];
   const set = (c: Partial<ProjectInfo>) => setP({ ...p, ...c });
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => { if (e.key === 'Escape') onClose(); };
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
   }, [onClose]);
+  const inherit = (v: string | null | undefined) => (sub && v ? `${v} (del proyecto)` : undefined);
   return (
     <div className="modal-backdrop" onMouseDown={(e) => { if (e.target === e.currentTarget) onClose(); }}>
       <form className="dialog task-dialog" onSubmit={(e) => {
         e.preventDefault();
         // La valoración se guarda tal y como esté ahora (puede haber cambiado en el Resumen).
-        const cur = useProject.getState().entities.projectInfo[PROJECT_INFO_ID];
+        const cur = useProject.getState().entities.projectInfo[p.id];
         upsert('projectInfo', { ...p, health: cur?.health ?? p.health, healthNote: cur?.healthNote ?? p.healthNote, updatedAt: Date.now() });
         onClose();
       }}>
-        <h3>Ficha del proyecto</h3>
+        <h3>{sub ? `Ficha de ${subsMap[sub]?.name ?? 'la subdivisión'}` : 'Ficha del proyecto'}</h3>
+        {subs.length > 0 && (
+          <label className="field">Ficha de
+            <select value={sub ?? ''} onChange={(e) => { const v = e.target.value || null; setSub(v); setP(load(v)); }}>
+              <option value="">Todo el proyecto</option>
+              {subs.map((x) => <option key={x.id} value={x.id}>{x.name}</option>)}
+            </select>
+          </label>
+        )}
         <div className="field-row">
           <label className="field">Cliente
-            <input autoFocus value={p.client} onChange={(e) => set({ client: e.target.value })} />
+            <input autoFocus value={p.client} onChange={(e) => set({ client: e.target.value })} placeholder={inherit(base?.client)} />
           </label>
           <label className="field">Responsable
-            <input value={p.manager} onChange={(e) => set({ manager: e.target.value })} placeholder="Project manager" />
+            <input value={p.manager} onChange={(e) => set({ manager: e.target.value })} placeholder={inherit(base?.manager) ?? (sub ? 'Jefe de obra, encargado…' : 'Project manager')} />
           </label>
         </div>
         <label className="field">Objetivo
-          <textarea rows={3} value={p.objective} onChange={(e) => set({ objective: e.target.value })} placeholder="Qué hay que entregar y cómo se sabe que está terminado" />
+          <textarea rows={3} value={p.objective} onChange={(e) => set({ objective: e.target.value })}
+            placeholder={sub ? 'Qué hay que entregar en esta subdivisión' : 'Qué hay que entregar y cómo se sabe que está terminado'} />
         </label>
         <div className="field-row">
           <label className="field">Inicio
@@ -273,7 +289,11 @@ export function ProjectInfoDialog({ onClose }: { onClose: () => void }) {
             <input type="date" value={p.end ?? ''} min={p.start ?? undefined} onChange={(e) => set({ end: e.target.value || null })} />
           </label>
         </div>
-        <p className="muted small">Con las fechas, el Resumen compara el plazo transcurrido con el trabajo completado.</p>
+        <p className="muted small">
+          {sub
+            ? `Lo que se deje vacío se toma de la ficha del proyecto${base?.start || base?.end ? ` (plazo ${[base?.start && fmtShort(base.start), base?.end && fmtShort(base.end)].filter(Boolean).join(' – ')})` : ''}. El estado de la subdivisión se pone en el Resumen con ella filtrada.`
+            : 'Con las fechas, el Resumen compara el plazo transcurrido con el trabajo completado.'}
+        </p>
         <div className="dialog-buttons">
           <span style={{ flex: 1 }} />
           <button type="button" onClick={onClose}>Cancelar</button>

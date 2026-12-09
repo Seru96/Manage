@@ -3,7 +3,7 @@ import { diffDays, fmtShort, today } from '../core/dates';
 import { elapsedPct, isOverdue, progress, slipDays, suggestHealth, workload } from '../core/health';
 import { fmtEur, orderTotals, sumTotals } from '../core/money';
 import {
-  assignees, HEALTH, isGeneral, PROJECT_INFO_ID, RISK_TYPE, riskScore, scoreLevel,
+  assignees, blankInfo, HEALTH, infoFor, infoId, isGeneral, PROJECT_INFO_ID, RISK_TYPE, riskScore, scoreLevel,
   type Health, type ProjectInfo,
 } from '../core/model';
 import { upsert, useProject } from '../store/project';
@@ -26,7 +26,9 @@ export function DashboardView() {
   const subs = useSubdivisions();
   const [infoOpen, setInfoOpen] = useState(false);
   const now = today();
-  const info = e.projectInfo[PROJECT_INFO_ID] ?? null;
+  const info = infoFor(e, subdivisionId);
+  const ownId = infoId(subdivisionId, e.subdivision);
+  const subName = ownId === PROJECT_INFO_ID ? null : e.subdivision[subdivisionId ?? '']?.name ?? null;
   const inSub = (id: string | null) => inSubdivision(id, subdivisionId, e.subdivision);
 
   const d = useMemo(() => {
@@ -53,9 +55,8 @@ export function DashboardView() {
   const elapsed = elapsedPct(info?.start ?? null, info?.end ?? null, now);
   const nextMilestone = d.milestones.find((m) => !m.done);
   const highRisks = d.openRisks.filter((r) => riskScore(r) >= 6).length;
-  const saveInfo = (c: Partial<ProjectInfo>) => upsert('projectInfo', {
-    id: PROJECT_INFO_ID, client: '', manager: '', objective: '', start: null, end: null, health: null, healthNote: '', ...info, ...c, updatedAt: Date.now(),
-  });
+  // Se guarda en la ficha propia (la del proyecto o la de la subdivisión filtrada), sin lo heredado.
+  const saveInfo = (c: Partial<ProjectInfo>) => upsert('projectInfo', { ...blankInfo(ownId), ...e.projectInfo[ownId], ...c, updatedAt: Date.now() });
   const shownHealth = info?.health ?? null;
   const spentPct = d.money.amount ? Math.round((d.money.spent / d.money.amount) * 100) : 0;
   const maxLoad = Math.max(1, ...d.load.map((l) => l.open));
@@ -68,7 +69,7 @@ export function DashboardView() {
         <h1>Resumen</h1>
         <span className="muted">{[info?.client, info?.manager && `Responsable: ${info.manager}`].filter(Boolean).join(' · ') || name}</span>
         <div className="view-tools">
-          <button className="btn" onClick={() => setInfoOpen(true)}><Icon name="docs" size={14} /> Ficha del proyecto</button>
+          <button className="btn" onClick={() => setInfoOpen(true)}><Icon name="docs" size={14} /> {subName ? `Ficha de ${subName}` : 'Ficha del proyecto'}</button>
           <button className="btn primary" onClick={openReport} data-action="report"><Icon name="report" size={14} /> Informe de estado</button>
         </div>
       </div>
@@ -76,7 +77,7 @@ export function DashboardView() {
       <div className="dash">
         <section className="dash-health card">
           <div className="card-head dash-health-top">
-            <h2>Estado</h2>
+            <h2>{subName ? `Estado · ${subName}` : "Estado"}</h2>
             <div className="health-pick" role="radiogroup" aria-label="Estado del proyecto">
               {HEALTHS.map((h) => (
                 <button key={h} role="radio" aria-checked={shownHealth === h} className={`health-opt ${h}${shownHealth === h ? ' on' : ''}`}
@@ -163,7 +164,7 @@ export function DashboardView() {
           {d.bySub.map(({ s, p }) => (
             <button key={s.id} className="dash-row load-row" onClick={() => setFilters({ subdivisionId: s.id })} title="Filtrar por esta subdivisión">
               <span className="swatch" style={{ background: s.color }} />
-              <span className="load-name">{s.name}</span>
+              <span className="load-name">{s.name}{(() => { const h = e.projectInfo[`sub:${s.id}`]?.health; return h ? <span className={`health-dot ${h}`} title={`Estado: ${HEALTH[h].label}`} style={{ marginLeft: 6 }} /> : null; })()}</span>
               <span className="load-bar done"><span style={{ width: `${p.pct}%` }} /></span>
               <span className="muted load-n">{p.pct} % · {p.done}/{p.total}</span>
             </button>
@@ -192,7 +193,7 @@ export function DashboardView() {
           ))}
         </Card>
       </div>
-      {infoOpen && <ProjectInfoDialog onClose={() => setInfoOpen(false)} />}
+      {infoOpen && <ProjectInfoDialog subdivisionId={subdivisionId} onClose={() => setInfoOpen(false)} />}
     </div>
   );
 }

@@ -17,7 +17,7 @@ Todos los cambios de Manage, la versión más nueva arriba. Las descargas de cad
 
 ### Para llevar el proyecto
 - **Resumen** (⌘1), la vista con la que se abre el proyecto: estado verde / ámbar / rojo que pone el responsable junto al que sugieren los datos y por qué; avance frente al plazo transcurrido; vencidas, bloqueadas, riesgos, incidencias, presupuesto gastado y próximo hito; lo que pide atención, hitos, carga de cada persona, avance por subdivisión, riesgos y decisiones recientes.
-- **Ficha del proyecto**: cliente, responsable, objetivo e inicio y fin previstos.
+- **Ficha del proyecto**: cliente, responsable, objetivo e inicio y fin previstos. Cada subdivisión puede tener **su propia ficha** (responsable, objetivo, fechas y estado verde / ámbar / rojo); lo que deje vacío lo toma del proyecto. Con la subdivisión filtrada, el Resumen y el informe usan su ficha, y en «Avance por subdivisión» sale el estado de cada una.
 - **Planificación** (⌘3): roadmap con tabla EDT (1, 1.1, M1…), inicio, fin y duración; barras por estado, barra de resumen por subdivisión, hitos como rombos con su fecha, línea de hoy y leyenda. Arrastrar una barra o un hito lo mueve; los bordes cambian inicio y fin. Escala de días, semanas o meses (año, trimestre y mes).
 - **Hitos** (⇧⌘M) con fecha comprometida: si un hito se mueve, se ve cuántos días se ha desviado.
 - **Riesgos y decisiones** (⌘6): riesgos con probabilidad × impacto y su matriz, incidencias con responsable y cómo se resuelven, y registro de decisiones (qué, por qué, quién y cuándo).

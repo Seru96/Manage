@@ -358,3 +358,28 @@ export const HEALTH: Record<Health, { label: string; hint: string }> = {
 export const riskScore = (r: Pick<Risk, 'probability' | 'impact'>) => r.probability * r.impact;
 /** Nivel de la exposición: baja (1-2), media (3-4) o alta (6-9). */
 export const scoreLevel = (score: number): 'baja' | 'media' | 'alta' => (score >= 6 ? 'alta' : score >= 3 ? 'media' : 'baja');
+
+/** Id de la ficha de una subdivisión (la general y «sin filtro» usan la del proyecto). */
+export const infoId = (subId: string | null, subs: Record<string, Subdivision>) =>
+  (!subId || isGeneral(subs[subId]) ? PROJECT_INFO_ID : `sub:${subId}`);
+
+export const blankInfo = (id: string): ProjectInfo =>
+  ({ id, client: '', manager: '', objective: '', start: null, end: null, health: null, healthNote: '', updatedAt: 0 });
+
+/**
+ * Ficha con la que trabajar según el filtro: la del proyecto o la de la subdivisión. La de una
+ * subdivisión hereda del proyecto el cliente, el responsable y las fechas que deje vacíos; el
+ * objetivo y el estado son solo suyos.
+ */
+export function infoFor(e: Pick<Entities, 'projectInfo' | 'subdivision'>, subId: string | null): ProjectInfo | null {
+  const id = infoId(subId, e.subdivision);
+  const base = e.projectInfo[PROJECT_INFO_ID] ?? null;
+  if (id === PROJECT_INFO_ID) return base;
+  const own = e.projectInfo[id];
+  if (!base && !own) return null;
+  return {
+    ...blankInfo(id), ...own,
+    client: own?.client || base?.client || '', manager: own?.manager || base?.manager || '',
+    start: own?.start ?? base?.start ?? null, end: own?.end ?? base?.end ?? null,
+  };
+}

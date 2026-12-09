@@ -1,7 +1,7 @@
 import { useEffect, useMemo } from 'react';
 import { diffDays, parseDate, today } from '../core/dates';
 import { fmtEur } from '../core/money';
-import { HEALTH, isGeneral, PROJECT_INFO_ID, type Entities } from '../core/model';
+import { HEALTH, infoFor, isGeneral, type Entities } from '../core/model';
 import { buildReport, reportText, type ReportLine } from '../core/report';
 import { backend } from '../platform/backend';
 import { useProject } from '../store/project';
@@ -87,7 +87,7 @@ const fmtLong = (d: string) => parseDate(d).toLocaleDateString('es-ES', { day: '
 
 /** Línea de tiempo de los hitos, del inicio al fin del proyecto, con la fecha de hoy. */
 function MilestoneStrip({ entities, subdivisionId, today: now }: { entities: Entities; subdivisionId: string | null; today: string }) {
-  const info = entities.projectInfo[PROJECT_INFO_ID];
+  const info = infoFor(entities, subdivisionId);
   const ms = Object.values(entities.milestone)
     .filter((m) => !subdivisionId || m.subdivisionId === subdivisionId || isGeneral(entities.subdivision[subdivisionId]))
     .sort((a, b) => a.date.localeCompare(b.date));

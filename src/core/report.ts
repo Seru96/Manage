@@ -8,7 +8,7 @@ import { addDays, fmtShort } from './dates';
 import { elapsedPct, isOverdue, progress, slipDays, suggestHealth, type HealthSuggestion } from './health';
 import { fmtEur, orderTotals, sumTotals } from './money';
 import {
-  assignees, CLOSURE_TYPE, HEALTH, isGeneral, PROJECT_INFO_ID, RISK_TYPE, riskScore, scoreLevel, LEVEL,
+  assignees, CLOSURE_TYPE, HEALTH, infoFor, isGeneral, RISK_TYPE, riskScore, scoreLevel, LEVEL,
   type DateStr, type Entities, type Health, type ProjectInfo,
 } from './model';
 
@@ -42,7 +42,7 @@ export function buildReport(name: string, e: Entities, today: DateStr, subdivisi
   const risks = Object.values(e.risk).filter((r) => inSub(r.subdivisionId));
   const orders = Object.values(e.order).filter((o) => inSub(o.subdivisionId));
   const totals = sumTotals(orders.map((o) => orderTotals(o, Object.values(e.expense).filter((x) => x.orderId === o.id))));
-  const info = e.projectInfo[PROJECT_INFO_ID] ?? null;
+  const info = infoFor(e, subdivisionId);
   const p = progress(tasks);
   const who = (ids: string[]) => ids.map((id) => e.person[id]?.name).filter(Boolean).join(', ');
   const sub = (id: string | null) => e.subdivision[id ?? '']?.name ?? '';
