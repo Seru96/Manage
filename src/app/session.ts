@@ -16,7 +16,7 @@ export async function createProject(opts: { suggestedName?: string; empty?: bool
   loadProject(path, snap, await backend.whoami());
   // Una subdivisión para empezar, para que la vista de tareas no esté vacía.
   if (!opts.empty) upsert('subdivision', { id: newId(), name: 'General', color: PALETTE[0]!, order: 0, general: true });
-  useView.setState({ screen: 'workspace', view: 'tasks' });
+  useView.setState({ screen: 'workspace', view: 'dashboard' });
   if (!opts.empty) for (const c of DEFAULT_ACCESS_COLUMNS) upsert('accessColumn', c);
   return true;
 }
@@ -32,7 +32,7 @@ export async function openProject(path?: string): Promise<boolean> {
   const snap = await backend.open(target);
   loadProject(target, snap, await backend.whoami());
   migrateProject();
-  useView.setState({ screen: 'workspace' });
+  useView.setState({ screen: 'workspace', view: 'dashboard' });
   return true;
 }
 

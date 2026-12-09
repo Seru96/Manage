@@ -1,7 +1,14 @@
 import { create } from 'zustand';
-import type { Criticality, Reminder, Task, TaskStatus } from '../core/model';
+import type { Closure, Criticality, Decision, Milestone, Reminder, Risk, Task, TaskStatus } from '../core/model';
 
-export type ViewId = 'tasks' | 'calendar' | 'reminders' | 'expenses' | 'docs' | 'team';
+export type ViewId = 'dashboard' | 'tasks' | 'plan' | 'calendar' | 'log' | 'reminders' | 'expenses' | 'docs' | 'team';
+
+/** Hito, riesgo o decisión en edición: uno existente (id) o uno nuevo con valores iniciales. */
+export type RecordEdit =
+  | { kind: 'milestone'; id?: string; draft?: Partial<Milestone> }
+  | { kind: 'risk'; id?: string; draft?: Partial<Risk> }
+  | { kind: 'decision'; id?: string; draft?: Partial<Decision> }
+  | { kind: 'closure'; id?: string; draft?: Partial<Closure> };
 
 export interface Filters {
   /** Texto de búsqueda (nombre, descripción, persona, subdivisión). */
@@ -25,6 +32,11 @@ interface ViewState {
   editing: { id: string } | { draft: Partial<Task> } | null;
   /** Recordatorio en edición (existente o nuevo). */
   editingReminder: { id: string } | { draft: Partial<Reminder> } | null;
+  editingRecord: RecordEdit | null;
+  /** Informe de estado abierto. */
+  reportOpen: boolean;
+  /** Enseñar los días no laborables en Calendario y Planificación. */
+  showClosures: boolean;
   /** Menú contextual de una tarea o un recordatorio. */
   menu: { x: number; y: number; kind: 'task' | 'reminder'; id: string } | null;
   toast: string | null;
@@ -34,10 +46,13 @@ interface ViewState {
 
 export const useView = create<ViewState>(() => ({
   screen: 'start',
-  view: 'tasks',
+  view: 'dashboard',
   filters: { ...NO_FILTERS },
   editing: null,
   editingReminder: null,
+  editingRecord: null,
+  reportOpen: false,
+  showClosures: true,
   menu: null,
   toast: null,
   highlight: null,
@@ -54,6 +69,11 @@ export const newTask = (draft: Partial<Task> = {}) => useView.setState({ editing
 export const closeEditor = () => useView.setState({ editing: null });
 export const editReminder = (id: string) => useView.setState({ editingReminder: { id } });
 export const newReminder = (draft: Partial<Reminder> = {}) => useView.setState({ editingReminder: { draft } });
+export const editRecord = (r: RecordEdit) => useView.setState({ editingRecord: r });
+export const closeRecordEditor = () => useView.setState({ editingRecord: null });
+export const openReport = () => useView.setState({ reportOpen: true });
+export const toggleClosures = () => useView.setState((s) => ({ showClosures: !s.showClosures }));
+export const closeReport = () => useView.setState({ reportOpen: false });
 export const closeReminderEditor = () => useView.setState({ editingReminder: null });
 export const openMenu = (e: { clientX: number; clientY: number; preventDefault(): void; stopPropagation(): void }, kind: 'task' | 'reminder', id: string) => {
   e.preventDefault();

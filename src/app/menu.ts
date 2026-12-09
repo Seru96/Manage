@@ -1,7 +1,7 @@
 import { backend } from '../platform/backend';
 import { openOptions } from '../store/theme';
 import { useProject } from '../store/project';
-import { newTask, setView, useView } from '../store/view';
+import { editRecord, newTask, openReport, setView, useView } from '../store/view';
 import { exportExcel, importExcel } from './excel';
 import { closeProject, createProject, openProject, showStart, syncCommand } from './session';
 
@@ -18,7 +18,13 @@ const ACTIONS: Record<string, () => void> = {
   'file.close': inProject(() => void closeProject()),
   'edit.newTask': inProject(() => newTask()),
   'edit.find': inProject(() => document.querySelector<HTMLInputElement>('[data-global-search]')?.focus()),
+  'view.dashboard': inProject(() => setView('dashboard')),
   'view.tasks': inProject(() => setView('tasks')),
+  'view.plan': inProject(() => setView('plan')),
+  'view.log': inProject(() => setView('log')),
+  'file.report': inProject(openReport),
+  'edit.newMilestone': inProject(() => editRecord({ kind: 'milestone' })),
+  'edit.newRisk': inProject(() => editRecord({ kind: 'risk' })),
   'view.calendar': inProject(() => setView('calendar')),
   'view.reminders': inProject(() => setView('reminders')),
   'view.expenses': inProject(() => setView('expenses')),
@@ -31,7 +37,9 @@ export function installMenu() {
   backend.onMenu((id) => ACTIONS[id]?.());
   // En el navegador no hay menú nativo: los mismos atajos con el teclado.
   if (backend.kind === 'browser') {
-    const keys: Record<string, string> = { '1': 'view.tasks', '2': 'view.calendar', '3': 'view.reminders', '4': 'view.expenses', '5': 'view.docs', '6': 'view.team', f: 'edit.find', s: 'file.sync', e: 'file.exportXlsx', ',': 'app.options' };
+    const keys: Record<string, string> = {
+      '1': 'view.dashboard', '2': 'view.tasks', '3': 'view.plan', '4': 'view.calendar', '5': 'view.reminders',
+      '6': 'view.log', '7': 'view.expenses', '8': 'view.docs', '9': 'view.team', p: 'file.report', f: 'edit.find', s: 'file.sync', e: 'file.exportXlsx', ',': 'app.options' };
     window.addEventListener('keydown', (e) => {
       if (!(e.metaKey || e.ctrlKey)) return;
       const id = keys[e.key.toLowerCase()];

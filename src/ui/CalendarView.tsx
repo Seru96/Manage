@@ -1,11 +1,12 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { visibleRuns } from '../core/calendar';
+import { closureDays, closureLabel } from '../core/closures';
 import { conflictTaskIds, taskSpan } from '../core/conflicts';
 import { addDays, diffDays, fmtMonth, monthWeeks, parseDate, today } from '../core/dates';
-import { assignees, REMINDER_KIND, STATUS, type DateStr } from '../core/model';
+import { assignees, CLOSURE_TYPE, REMINDER_KIND, STATUS, type DateStr } from '../core/model';
 import { patch, useProject } from '../store/project';
-import { inSubdivision, personLabel, taskOnlyFilter, useConflicts, useFilteredTasks } from '../store/selectors';
-import { editReminder, editTask, newTask, openMenu, useView } from '../store/view';
+import { inSubdivision, personLabel, taskOnlyFilter, useClosures, useConflicts, useFilteredTasks } from '../store/selectors';
+import { editRecord, editReminder, editTask, newTask, openMenu, toggleClosures, useView } from '../store/view';
 import { Icon } from './icons';
 import { SubcontractMonth } from './SubcontractMonth';
 
@@ -78,6 +79,9 @@ export function CalendarView() {
 
   const weeks = useMemo(() => monthWeeks(cursor.y, cursor.m), [cursor]);
   const now = today();
+  const showClosures = useView((s) => s.showClosures);
+  const closureList = useClosures();
+  const closed = useMemo(() => closureDays(closureList, weeks[0]![0]!, weeks.at(-1)![6]!), [closureList, weeks]);
 
   const entries = useMemo<Entry[]>(() => {
     const out: Entry[] = [];
@@ -158,6 +162,8 @@ export function CalendarView() {
           <button className="btn icon-only" onClick={() => go(1)} aria-label="Mes siguiente"><Icon name="chevR" size={14} /></button>
         </div>
         {tab === 'tasks' && <div className="view-tools">
+          <label className="check small" title="Festivos, cierres y días sin acceso del equipo"><input type="checkbox" checked={showClosures} onChange={toggleClosures} /> No laborables</label>
+          <button className="btn" onClick={() => editRecord({ kind: 'closure' })} title="Festivo, cierre o días en que el equipo no puede ir"><Icon name="calendar" size={14} /> No laborable</button>
           <div className="segmented" role="radiogroup" aria-label="Color de la franja">
             <button className={colorBy === 'subdivision' ? 'on' : ''} onClick={() => setColorBy('subdivision')}>Por subdivisión</button>
             <button className={colorBy === 'person' ? 'on' : ''} onClick={() => setColorBy('person')}>Por persona</button>
@@ -178,11 +184,18 @@ export function CalendarView() {
               <div key={week[0]} className="cal-week" data-week-start={week[0]}>
                 {week.map((d, i) => {
                   const date = parseDate(d);
+                  const off = closed.get(d);
                   return (
                     <div key={d} data-date={d}
-                      className={`cal-day${date.getMonth() !== cursor.m ? ' other' : ''}${d === now ? ' today' : ''}${i >= 5 ? ' weekend' : ''}${conflictDays.has(d) ? ' conflict' : ''}`}
+                      className={`cal-day${date.getMonth() !== cursor.m ? ' other' : ''}${d === now ? ' today' : ''}${i >= 5 ? ' weekend' : ''}${conflictDays.has(d) ? ' conflict' : ''}${off ? ` closed ${off[0]!.type}` : ''}`}
                       onDoubleClick={() => newTask({ due: d })} title="Doble clic para crear una tarea este día · arrastra aquí a alguien del panel para asignarle una tarea">
                       <span className="cal-num">{date.getDate() === 1 ? date.toLocaleDateString('es-ES', { day: 'numeric', month: 'short' }) : date.getDate()}</span>
+                      {off && (
+                        <button type="button" className="cal-closed" onClick={() => editRecord({ kind: 'closure', id: off[0]!.id })} onDoubleClick={(e) => e.stopPropagation()}
+                          title={`${off.map((c) => `${CLOSURE_TYPE[c.type]}${c.title.trim() ? `: ${c.title.trim()}` : ''}`).join('\n')}\nClic para editar`}>
+                          {off.map(closureLabel).join(' · ')}
+                        </button>
+                      )}
                       {conflictDays.has(d) && <span className="cal-warn" title="Alguien está asignado a dos subdivisiones este día"><Icon name="warn" size={12} /></span>}
                       {hidden.get(i) ? <span className="cal-more">+{hidden.get(i)} más</span> : null}
                     </div>
@@ -215,7 +228,8 @@ export function CalendarView() {
       </div>
       <div className="cal-legend" aria-label="Leyenda">
         {Object.entries(STATUS).map(([k, v]) => <span key={k}><span className={`st-dot ${k}`} />{v}</span>)}
-        <span><span className="st-dot" style={{ background: 'var(--st-reminder)' }} />Recordatorio</span>
+        <span><span className="st-dot reminder" />Recordatorio</span>
+        {showClosures && <span><span className="st-dot closed" />No laborable</span>}
         <span className="cal-hint">Clic derecho en una tarea para cambiar su estado, moverla o borrarla</span>
       </div>
       </>}

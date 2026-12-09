@@ -74,7 +74,7 @@ export function RemindersView() {
       <div className="view-head">
         <h1>Recordatorios</h1>
         <div className="view-tools">
-          <button className="btn" onClick={() => void backend.notify('IMPLANTA Manage', 'Los avisos funcionan en este equipo.')}
+          <button className="btn" onClick={() => void backend.notify('Manage', 'Los avisos funcionan en este equipo.')}
             title="Envía una notificación de prueba (la primera vez el sistema pide permiso)"><Icon name="bell" size={14} /> Probar aviso</button>
         </div>
       </div>
@@ -109,7 +109,7 @@ export function RemindersView() {
           </>
         )}
       </div>
-      <p className="muted rem-foot">Los avisos llegan como notificación del sistema mientras IMPLANTA Manage está abierta. Los que vencen con la app cerrada se avisan al abrir el proyecto.</p>
+      <p className="muted rem-foot">Los avisos llegan como notificación del sistema mientras Manage está abierta. Los que vencen con la app cerrada se avisan al abrir el proyecto.</p>
     </div>
   );
 }

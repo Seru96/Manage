@@ -4,7 +4,7 @@ import { readFileSync } from 'node:fs';
 
 const tauriConf = JSON.parse(readFileSync(new URL('./src-tauri/tauri.conf.json', import.meta.url), 'utf8'));
 
-// Tauri sirve el frontend desde un puerto fijo en desarrollo (1421: no choca con IMPLANTA Install).
+// Tauri sirve el frontend desde un puerto fijo en desarrollo (1421: no choca con RackMap).
 export default defineConfig({
   plugins: [react()],
   clearScreen: false,

@@ -43,7 +43,7 @@ function ThemePreview({ theme }: { theme: Theme }) {
       <span className="tp-bar" />
       <span className="tp-side" />
       <span className="tp-canvas">
-        {[0, 1, 2].map((i) => <span key={i} className="tp-row" style={{ top: `${18 + i * 24}%`, background: ['#30d158', '#0a84ff', '#8e8e93'][i] }} />)}
+        {[0, 1, 2].map((i) => <span key={i} className="tp-row" style={{ top: `${18 + i * 24}%`, background: ['#4f9a6a', '#5e7fd1', '#9a9aa0'][i] }} />)}
       </span>
     </span>
   );

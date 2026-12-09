@@ -2,7 +2,7 @@
  * Puesta al día de proyectos de versiones anteriores al abrirlos. Los ids se conservan, así
  * que si dos personas abren a la vez un proyecto antiguo, hacen exactamente el mismo cambio.
  */
-import { autoName, DEFAULT_ACCESS_COLUMNS, PALETTE, type Entities, type Person } from '../core/model';
+import { autoName, DEFAULT_ACCESS_COLUMNS, OLD_PALETTE, PALETTE, type Entities, type Person } from '../core/model';
 import { remove, upsert, useProject } from '../store/project';
 
 export function migrateProject() {
@@ -24,5 +24,14 @@ export function migrateProject() {
     if (p.values) continue;
     const [nombre = '', ...rest] = p.name.trim().split(/\s+/);
     upsert('person', { ...p, values: { nombre, apellidos: rest.join(' ') }, siteIds: p.siteIds ?? [], companyId: p.companyId ?? null });
+  }
+  // 0.4 → 0.5: los colores de Apple pasan a la paleta apagada (mismo índice, mismo resultado
+  // en todos los equipos). Los colores elegidos a mano fuera de la paleta no se tocan.
+  const cur = useProject.getState().entities;
+  for (const kind of ['subdivision', 'person', 'company'] as const) {
+    for (const item of Object.values(cur[kind])) {
+      const i = OLD_PALETTE.indexOf(item.color.toLowerCase());
+      if (i >= 0) upsert(kind, { ...item, color: PALETTE[i]! });
+    }
   }
 }

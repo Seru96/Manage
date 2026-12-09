@@ -25,6 +25,13 @@ function sample(): Entities {
   e.doc.f = { id: 'f', seriesId: 'f', section: 'factura', name: 'Factura F-1', description: '', subdivisionId: 'n', version: 'A0', status: 'pendiente', date: '2026-11-03',
     links: [{ id: 'k3', format: 'pdf', target: 'Facturas/F-1.pdf' }], expenseId: 'x', createdAt: 1 };
   e.attendance['2026-11-04:l'] = { id: '2026-11-04:l', personId: 'l', date: '2026-11-04', subdivisionId: 'n' };
+  e.milestone.m = { id: 'm', name: 'Entrega nave 1', description: 'Acta firmada', date: '2026-11-20', baseline: '2026-11-15', subdivisionId: 'n', done: false, createdAt: 1 };
+  e.risk.k = { id: 'k', type: 'riesgo', title: 'Retraso de cuadros', description: '', probability: 3, impact: 2, ownerId: 'a', status: 'abierto',
+    response: 'Pedir a dos proveedores', due: '2026-11-10', subdivisionId: 'n', createdAt: 1 };
+  e.risk.i = { id: 'i', type: 'incidencia', title: 'Sin acceso a la sala', description: 'El cliente no da llaves', probability: 2, impact: 3, ownerId: null, status: 'mitigando',
+    response: '', due: null, subdivisionId: null, createdAt: 1 };
+  e.decision.d = { id: 'd', title: 'Se adelanta la FAT', description: 'Por la entrega', decidedBy: 'Cliente', date: '2026-11-02', subdivisionId: null, createdAt: 1 };
+  e.closure.c = { id: 'c', type: 'sin_acceso', title: 'Parada de planta', from: '2026-11-20', to: '2026-11-22', subdivisionId: 'n', createdAt: 1 };
   return e;
 }
 
@@ -52,6 +59,7 @@ describe('Excel', () => {
     };
     expect(noTime(got['task:t1'])).toEqual(e.task.t1);
     expect(got['reminder:r']).toEqual(e.reminder.r);
+    expect(noTime(got['closure:c'])).toEqual(e.closure.c);
     expect(got['subdivision:g']).toEqual(e.subdivision.g);
     expect(got['person:a']).toEqual(e.person.a);
     expect(got['person:l']).toEqual(e.person.l);

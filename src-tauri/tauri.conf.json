@@ -1,9 +1,9 @@
 {
   "$schema": "https://schema.tauri.app/config/2",
-  "productName": "IMPLANTA Manage",
-  "mainBinaryName": "IMPLANTA Manage",
-  "version": "0.4.0",
-  "identifier": "com.implanta.manage",
+  "productName": "Manage",
+  "mainBinaryName": "Manage",
+  "version": "0.5.0",
+  "identifier": "com.seru96.manage",
   "build": {
     "beforeDevCommand": "npm run dev",
     "devUrl": "http://localhost:1421",
@@ -14,7 +14,7 @@
     "windows": [
       {
         "label": "main",
-        "title": "IMPLANTA Manage",
+        "title": "Manage",
         "width": 1360,
         "height": 860,
         "minWidth": 960,
@@ -36,10 +36,10 @@
     "fileAssociations": [
       {
         "ext": ["manage"],
-        "name": "Proyecto IMPLANTA Manage",
-        "description": "Proyecto IMPLANTA Manage",
+        "name": "Proyecto de Manage",
+        "description": "Proyecto de Manage",
         "role": "Editor",
-        "mimeType": "application/vnd.implanta.manage"
+        "mimeType": "application/x-manage-project"
       }
     ],
     "macOS": { "minimumSystemVersion": "14.0", "signingIdentity": "-" },

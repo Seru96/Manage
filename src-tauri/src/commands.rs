@@ -177,3 +177,9 @@ pub fn open_link(project: PathBuf, target: String) -> CmdResult<()> {
     let mut cmd = std::process::Command::new("xdg-open");
     cmd.arg(what).spawn().map(|_| ()).map_err(err)
 }
+
+/// Diálogo de impresión del sistema para el informe de estado (desde él también se guarda en PDF).
+#[tauri::command]
+pub fn print_page(window: tauri::WebviewWindow) -> CmdResult<()> {
+    window.print().map_err(err)
+}

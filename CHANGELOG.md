@@ -1,6 +1,33 @@
 # Notas de versión
 
-Todos los cambios de IMPLANTA Manage, la versión más nueva arriba. Las descargas de cada versión están en [Descargas / Releases](README.md#descargas--releases).
+Todos los cambios de Manage, la versión más nueva arriba. Las descargas de cada versión están en [Descargas / Releases](README.md#descargas--releases).
+
+## 0.5.0 · 2026-12-08
+
+### Manage, con nombre propio
+- La app pasa a llamarse **Manage**: nombre, icono, menús, ventana, instaladores y tipo de fichero. Los proyectos `.manage` se abren igual.
+- Al arrancar por primera vez, la versión nueva copia los proyectos recientes y las copias de trabajo de la anterior (incluidos los cambios aún sin publicar). En Windows se instala como una app nueva: después se puede desinstalar «IMPLANTA Manage» desde Configuración › Aplicaciones.
+
+### Estilo técnico, en blanco y negro
+- Aspecto de roadmap de ingeniería: blanco, negro y grises, reglas negras bajo las cabeceras, bandas grises para las subdivisiones, esquinas rectas y tipografía Helvetica/Arial.
+- El estado se distingue por **trama** y no por color: vacío (sin iniciar), rayado (en curso), punteado (bloqueada) y gris (completada). Lo mismo en tareas, calendario y planificación, con leyenda.
+- El rojo queda solo para lo vencido o bloqueado. Los colores de subdivisión y persona se quedan en una marca pequeña (y la paleta anterior pasa a tonos apagados al abrir el proyecto).
+- El estado del proyecto se ve como círculo vacío (en plazo), medio lleno (en riesgo) o rojo (comprometido).
+- **Claro** es ahora el tema por defecto (híbrido y oscuro siguen en Opciones, también en blanco y negro).
+
+### Para llevar el proyecto
+- **Resumen** (⌘1), la vista con la que se abre el proyecto: estado verde / ámbar / rojo que pone el responsable junto al que sugieren los datos y por qué; avance frente al plazo transcurrido; vencidas, bloqueadas, riesgos, incidencias, presupuesto gastado y próximo hito; lo que pide atención, hitos, carga de cada persona, avance por subdivisión, riesgos y decisiones recientes.
+- **Ficha del proyecto**: cliente, responsable, objetivo e inicio y fin previstos. Cada subdivisión puede tener **su propia ficha** (responsable, objetivo, fechas y estado verde / ámbar / rojo); lo que deje vacío lo toma del proyecto. Con la subdivisión filtrada, el Resumen y el informe usan su ficha, y en «Avance por subdivisión» sale el estado de cada una.
+- **Planificación** (⌘3): roadmap con tabla EDT (1, 1.1, M1…), inicio, fin y duración; barras por estado, barra de resumen por subdivisión, hitos como rombos con su fecha, línea de hoy y leyenda. Arrastrar una barra o un hito lo mueve; los bordes cambian inicio y fin. Escala de días, semanas o meses (año, trimestre y mes).
+- **Hitos** (⇧⌘M) con fecha comprometida: si un hito se mueve, se ve cuántos días se ha desviado.
+- **Riesgos y decisiones** (⌘6): riesgos con probabilidad × impacto y su matriz, incidencias con responsable y cómo se resuelven, y registro de decisiones (qué, por qué, quién y cuándo).
+- **Informe de estado** (⌘P), con aspecto de documento en blanco y negro: tabla de cifras, línea de tiempo de hitos con la fecha de hoy, lo hecho en la semana, lo de las próximas dos, problemas, riesgos y decisiones. Se imprime o se guarda en PDF, o se copia en texto para pegarlo en un correo o en Teams. Con una subdivisión filtrada, el informe es solo de ella.
+- **Días no laborables**: festivos, cierres y días en que el equipo no puede ir, de un día o de un tramo, para todo el proyecto o para una subdivisión. Se ven tramados en el calendario (con su motivo) y en la planificación (columna tramada y marca en la escala), se pueden ocultar con la casilla «No laborables» y salen en las próximas dos semanas del informe.
+- **Filtrar por una subdivisión enseña solo esa subdivisión**: lo de General ya no aparece ni cuenta (tampoco en el Resumen ni en el informe). Filtrar por General sigue enseñando todo el proyecto.
+- El panel lateral agrupa las vistas en **Trabajo** y **Control**. Los atajos cambian: ⌘1 Resumen, ⌘2 Tareas, ⌘3 Planificación, ⌘4 Calendario, ⌘5 Recordatorios, ⌘6 Riesgos y decisiones, ⌘7 Gastos, ⌘8 Documentación, ⌘9 Equipo.
+
+### Excel
+- Hojas nuevas **Hitos**, **Riesgos** (con las incidencias), **Decisiones** y **No laborables**, que también se importan.
 
 ## 0.4.0 · 2026-11-03
 
@@ -41,7 +68,7 @@ Todos los cambios de IMPLANTA Manage, la versión más nueva arriba. Las descarg
 
 ### Novedades
 - Excel: exportar el proyecto a un libro con una hoja por tipo (Proyecto, Subdivisiones, Equipo, Tareas, Anotaciones, Recordatorios y Accesos) e importarlo de vuelta. Al importar se actualiza lo que ya existe (por ID), se añade lo nuevo y no se borra nada. También se puede crear un proyecto nuevo desde un Excel (pantalla de inicio, «Desde Excel…»). Archivo › Exportar a Excel (⌘E) e Importar desde Excel, o el botón de Excel de la barra superior.
-- Temas claro, híbrido y oscuro, como en IMPLANTA Install (Opciones, ⌘,).
+- Temas claro, híbrido y oscuro (Opciones, ⌘,).
 - Tareas e incidencias se pueden editar, mover de subdivisión, cambiar de estado, duplicar y borrar desde cualquier vista: clic derecho en la tarea (lista o calendario), arrastrar una fila a otra subdivisión o la papelera de cada fila.
 - Color de fondo según el estado: gris sin iniciar, azul en curso, rojo bloqueada y verde completada.
 - La subdivisión «General» abarca todas las demás: al filtrarla se ve todo el proyecto, y lo que está en General aparece en cualquier subdivisión.
@@ -56,7 +83,7 @@ Todos los cambios de IMPLANTA Manage, la versión más nueva arriba. Las descarg
 
 ### Novedades
 - Primera versión: proyectos `.manage` guardados en la carpeta de Teams/SharePoint (sincronizada con OneDrive), con copia de trabajo local y sincronización automática.
-- Pantalla de inicio como la de IMPLANTA Install, con proyectos recientes.
+- Pantalla de inicio con proyectos recientes, con la disposición de RackMap.
 - Tareas agrupadas por subdivisión: nombre, descripción, criticidad, asignado, inicio, fecha límite y estado.
 - Calendario mensual: arrastrar para mover, tirar de los bordes para alargar o acortar, doble clic en un día para crear una tarea.
 - Búsqueda global, filtros por persona y subdivisión, y aviso cuando una persona está en dos subdivisiones en las mismas fechas.

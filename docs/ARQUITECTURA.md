@@ -1,8 +1,10 @@
-# IMPLANTA Manage: arquitectura
+# Manage: arquitectura
 
-Aplicación de escritorio para el seguimiento de tareas e incidencias por proyecto.
-Mismo stack, misma estructura y mismo aspecto que IMPLANTA Install (RackMap), para que el
-equipo la reconozca a la primera y para poder compartir código entre las dos.
+Aplicación de escritorio para que el responsable de un proyecto (project leader / manager) lo
+tenga bajo control: tareas e incidencias, planificación con hitos, riesgos y decisiones, carga
+del equipo, gastos, documentación e informe de estado. Mismo stack y misma disposición que
+RackMap (pantalla de inicio, barra superior, panel lateral, menús), que sirve de referencia de
+interfaz, con un estilo visual propio, sobrio y neutro.
 
 ## 1. Stack
 
@@ -11,13 +13,13 @@ equipo la reconozca a la primera y para poder compartir código entre las dos.
 | Contenedor | **Tauri 2** | Usa el WebView del sistema (WebView2 en Windows 11, WKWebView en macOS): binario de pocos MB y ~40-80 MB de RAM, frente a los 200+ de Electron. Tauri 2 ya compila para iOS/iPadOS. |
 | Backend | **Rust** | Dueño del disco: el fichero del proyecto, la sincronización y las notificaciones nativas. |
 | Almacenamiento | **SQLite** (`rusqlite`, compilado dentro) | Un único fichero `.manage` por proyecto, sin servidor. |
-| Frontend | **React 19 + Zustand + TypeScript + Vite** | Igual que IMPLANTA Install. Sin librerías de componentes ni de calendario: el calendario es propio (~200 líneas). |
+| Frontend | **React 19 + Zustand + TypeScript + Vite** | Igual que RackMap. Sin librerías de componentes ni de calendario: el calendario es propio (~200 líneas). |
 | Pruebas | `cargo test` (almacenamiento y sincronización) y `vitest` (lógica del frontend) | |
 
 ## 2. Estructura del repositorio
 
 ```
-Cargo.toml                    workspace de Rust (perfil release con LTO, como Install)
+Cargo.toml                    workspace de Rust (perfil release con LTO, como RackMap)
 crates/manage-storage/        formato .manage y sincronización (sin dependencias de Tauri: se prueba solo)
   migrations/0001_init.sql
   src/lib.rs                  Store: abrir, aplicar cambios, fusionar, exportar
@@ -59,6 +61,10 @@ copias es genérica (ver §4). Tipos (`src/core/model.ts`):
 | `attendance` | día en que una persona de una subcontrata fue a la obra; id fijo `fecha:persona` para que marcarlo dos personas a la vez no lo duplique |
 | `order` | pedido: nº, nombre, descripción, proveedor, importe, fecha, subdivisión |
 | `expense` | gasto de un pedido: nombre, descripción, importe, fecha, facturado, nº de factura. Lo disponible se calcula (`src/core/money.ts`) |
+| `milestone` | hito: nombre, descripción, fecha, **fecha comprometida** (`baseline`, la de cuando se creó; el desvío es la diferencia), subdivisión, cumplido |
+| `risk` | riesgo (puede pasar) o incidencia (ya ha pasado): título, detalle, **probabilidad e impacto** (1-3; exposición = producto, alta ≥ 6), responsable, estado (abierto / en seguimiento / cerrado), plan de respuesta, fecha de revisión, subdivisión |
+| `decision` | decisión: qué, contexto, quién la tomó, fecha, subdivisión |
+| `projectInfo` | ficha del proyecto (una fila, id `project`): cliente, responsable, objetivo, inicio y fin previstos, **estado** (verde / ámbar / rojo) y una frase sobre cómo va |
 | `doc` | documento: apartado (plano / factura / certificación), serie y versión (A0, A1…), estado (sin iniciar / realizado / firmado), enlaces por formato, gasto (facturas) |
 
 **Enlaces a ficheros**: se guardan relativos a la carpeta del `.manage` cuando están en la misma biblioteca (hasta cuatro carpetas por encima), porque la ruta de OneDrive cambia de un usuario a otro. Rust los abre con la aplicación del sistema (`open_link`) y se niega a abrir ejecutables.
@@ -107,7 +113,7 @@ sin cambiar el formato.
 **Excel**: el formato de trabajo es SQLite porque Excel no aguanta bien escrituras
 concurrentes ni fusiones por fila. Para compartir con quien no use la app, o preparar un
 proyecto en Excel, se exporta e importa un `.xlsx` (`src/core/excel.ts`, sin dependencias: el
-escritor y el lector mínimos de Install en `src/core/xlsx/`). Una hoja por tipo con cabecera
+escritor y el lector mínimos de RackMap en `src/core/xlsx/`). Una hoja por tipo con cabecera
 fija: Proyecto, Subdivisiones, Empresas, Equipo (una columna por cada columna de la tabla y otra
 por sitio, con «Sí»), Tareas, Recordatorios, Pedidos, Gastos, Planos y docs, Facturas y partes,
 Certificaciones y Asistencia. Lo calculado (gastado, disponible…) se exporta pero no se lee. La columna ID enlaza cada
@@ -118,15 +124,21 @@ pueden escribir por nombre y se crean si no existen. Las fechas valen como fecha
 
 ## 5. Interfaz
 
-Copiada de IMPLANTA Install: mismas variables de color y los mismos tres temas (oscuro,
-híbrido y claro, en Opciones ⌘,), misma pantalla de inicio (barra lateral Inicio/Nuevo/Abrir, «Buenos días»,
+Disposición de RackMap y estilo propio, técnico y monocromo (como un roadmap de ingeniería
+impreso): blanco, negro y grises, reglas negras, bandas grises por subdivisión, esquinas rectas.
+El estado se distingue por trama (vacío, rayado, punteado, gris) y el rojo solo marca lo vencido
+o bloqueado. Los colores de subdivisión y persona quedan en marcas pequeñas. Tres temas (claro por defecto, híbrido y oscuro, en Opciones ⌘,). Misma pantalla de inicio (barra lateral Inicio/Nuevo/Abrir, «Buenos días»,
 plantillas y Recientes), misma barra superior con hueco para los semáforos de macOS y los
 mismos menús nativos.
 
 Flujo: **Inicio → elegir proyecto → espacio de trabajo** con:
 
-- **Panel izquierdo**: vistas (⌘1…⌘6), subdivisiones y personal propio. Clic en una subdivisión o persona filtra; doble clic renombra.
+- **Panel izquierdo**: vistas agrupadas (Resumen ⌘1; Trabajo: Tareas, Planificación, Calendario, Recordatorios ⌘2…⌘5; Control: Riesgos y decisiones, Gastos, Documentación, Equipo ⌘6…⌘9), subdivisiones y personal propio. Clic en una subdivisión o persona filtra; doble clic renombra.
 - **Barra superior**: proyecto y estado de sincronización, búsqueda global (⌘F), filtros por persona y subdivisión, ocultar hechas y el aviso de conflictos.
+- **Resumen** (al abrir un proyecto): estado verde/ámbar/rojo que pone el responsable, con el que sugieren los datos y sus motivos (`src/core/health.ts`); avance frente a plazo transcurrido; vencidas, bloqueadas, riesgos, incidencias, presupuesto gastado y próximo hito; lo que pide atención, hitos, carga por persona, avance por subdivisión, riesgos y decisiones recientes.
+- **Informe de estado** (⌘P): hecho en la semana, próximas dos semanas, hitos, problemas, riesgos y decisiones (`src/core/report.ts`). Se imprime o guarda en PDF (`print_page`) o se copia en texto para un correo o Teams.
+- **Planificación**: Gantt por subdivisión con hitos y fecha comprometida, línea de hoy y fin del proyecto; arrastrar mueve, los bordes cambian inicio y fin.
+- **Riesgos y decisiones**: riesgos con matriz probabilidad × impacto, incidencias y registro de decisiones.
 - **Tareas**: agrupadas por subdivisión, ordenables por fecha límite, criticidad o nombre; fondo según el estado (gris sin iniciar, azul en curso, rojo bloqueada, verde completada). Crear, editar, borrar y cambiar estado en línea; arrastrar una fila a otra subdivisión la mueve.
 - **En cualquier vista**, clic derecho en una tarea o recordatorio: editar, estado, mover a otra subdivisión, duplicar y borrar.
 - **Recordatorios**: vencidos, próximos y hechos. Notificación nativa a su hora mientras la app está abierta (se comprueba cada 30 s) y, al abrir el proyecto, de los que vencieron con la app cerrada. Lo ya avisado se recuerda por equipo, no en el proyecto, para que cada persona reciba su aviso.
@@ -144,5 +156,6 @@ Flujo: **Inicio → elegir proyecto → espacio de trabajo** con:
 | 2.1 (v0.2.0) | Excel (exportar, importar, nuevo desde Excel), temas, colores por estado, menú contextual, General abarca todo, recordatorios como elementos | hecho |
 | 2.2 (v0.3.0) | Gastos, Documentación, Equipo con subcontratas, calendario de subcontratas, varias personas por tarea; fuera Anotaciones | hecho |
 | 2.3 (v0.4.0) | Arrastrar personal al calendario, jornadas de subcontratas en pedidos, filtros globales (empresa, persona, estado, criticidad), sitio por jornada | hecho |
-| 3 | Avisos con la app cerrada (icono en la bandeja / al iniciar sesión), presencia («Ana tiene el proyecto abierto»), historial de cambios por tarea, firma y publicación de instaladores (como Install) | |
+| 2.4 (v0.5.0) | Nombre propio «Manage» y estilo minimalista; Resumen, Planificación (Gantt), hitos, riesgos e incidencias, decisiones, carga del equipo e informe de estado | hecho |
+| 3 | Avisos con la app cerrada (icono en la bandeja / al iniciar sesión), presencia («Ana tiene el proyecto abierto»), historial de cambios por tarea, firma y publicación de instaladores | |
 | 4 | iPad/iOS: misma app con Tauri 2 móvil; la sincronización pasa a Microsoft Graph, porque en iOS no hay carpeta de OneDrive sincronizada | |
