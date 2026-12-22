@@ -103,39 +103,65 @@ pub fn recent_forget(app: AppHandle, path: PathBuf) {
     recents::forget(&app, &path);
 }
 
-const XLSX_MAX: usize = 64 * 1024 * 1024;
+/// Tope de los ficheros que se exportan o importan (libros, PDF, planificaciones).
+const FILE_MAX: usize = 64 * 1024 * 1024;
 
-fn xlsx_path(path: &std::path::Path) -> CmdResult<()> {
-    match path.extension().and_then(|e| e.to_str()).map(str::to_ascii_lowercase).as_deref() {
-        Some("xlsx") => Ok(()),
-        _ => Err("El archivo debe ser .xlsx".into()),
+fn check_ext(path: &std::path::Path, allowed: &[&str]) -> CmdResult<()> {
+    let ext = path.extension().and_then(|e| e.to_str()).map(str::to_ascii_lowercase).unwrap_or_default();
+    if allowed.contains(&ext.as_str()) {
+        Ok(())
+    } else {
+        Err(format!("El archivo debe ser .{}", allowed.join(" o .")))
     }
 }
 
-/// Guarda un libro de Excel ya generado en el frontend (temporal + renombrado).
-#[tauri::command]
-pub fn export_xlsx(path: PathBuf, data: Vec<u8>) -> CmdResult<()> {
-    xlsx_path(&path)?;
-    if data.len() > XLSX_MAX {
-        return Err("El libro es demasiado grande".into());
+/// Guarda un fichero ya generado en el frontend (temporal + renombrado).
+fn write_export(path: &std::path::Path, data: &[u8]) -> CmdResult<()> {
+    if data.len() > FILE_MAX {
+        return Err("El fichero es demasiado grande".into());
     }
-    let tmp = path.with_extension("xlsx.tmp");
-    std::fs::write(&tmp, &data).map_err(err)?;
-    std::fs::rename(&tmp, &path).map_err(|e| {
+    let tmp = path.with_extension("manage-tmp");
+    std::fs::write(&tmp, data).map_err(err)?;
+    std::fs::rename(&tmp, path).map_err(|e| {
         let _ = std::fs::remove_file(&tmp);
         err(e)
     })
 }
 
+fn read_import(path: &std::path::Path) -> CmdResult<tauri::ipc::Response> {
+    let len = std::fs::metadata(path).map_err(err)?.len() as usize;
+    if len > FILE_MAX {
+        return Err("El fichero es demasiado grande".into());
+    }
+    std::fs::read(path).map(tauri::ipc::Response::new).map_err(err)
+}
+
+/// Guarda un libro de Excel ya generado en el frontend.
+#[tauri::command]
+pub fn export_xlsx(path: PathBuf, data: Vec<u8>) -> CmdResult<()> {
+    check_ext(&path, &["xlsx"])?;
+    write_export(&path, &data)
+}
+
 /// Lee un libro de Excel elegido por el usuario para importarlo (se devuelve en binario).
 #[tauri::command]
 pub fn import_xlsx(path: PathBuf) -> CmdResult<tauri::ipc::Response> {
-    xlsx_path(&path)?;
-    let len = std::fs::metadata(&path).map_err(err)?.len() as usize;
-    if len > XLSX_MAX {
-        return Err("El libro es demasiado grande".into());
-    }
-    std::fs::read(&path).map(tauri::ipc::Response::new).map_err(err)
+    check_ext(&path, &["xlsx"])?;
+    read_import(&path)
+}
+
+/// Guarda un PDF generado en el frontend (la planificación).
+#[tauri::command]
+pub fn export_pdf(path: PathBuf, data: Vec<u8>) -> CmdResult<()> {
+    check_ext(&path, &["pdf"])?;
+    write_export(&path, &data)
+}
+
+/// Lee una planificación de Project guardada como XML.
+#[tauri::command]
+pub fn import_plan(path: PathBuf) -> CmdResult<tauri::ipc::Response> {
+    check_ext(&path, &["xml"])?;
+    read_import(&path)
 }
 
 /// Extensiones que nunca se abren desde un enlace del proyecto (el fichero es compartido:

@@ -29,6 +29,10 @@ export interface Backend {
   saveXlsx(suggestedName: string, data: Uint8Array): Promise<boolean>;
   /** Pide un .xlsx y lo lee. */
   pickXlsx(): Promise<{ name: string; bytes: Uint8Array } | null>;
+  /** Pide dónde guardar y guarda un PDF. Devuelve false si se cancela. */
+  savePdf(suggestedName: string, data: Uint8Array): Promise<boolean>;
+  /** Pide una planificación de Project (.xml) y la lee como texto. */
+  pickPlan(): Promise<{ name: string; text: string } | null>;
   /** Elige un fichero cualquiera (para enlazarlo a un documento). Devuelve su ruta. */
   pickFile(title: string, extensions?: string[]): Promise<string | null>;
   /** Abre un enlace (web o fichero; relativo a la carpeta del proyecto) con la app del sistema. */
@@ -37,9 +41,20 @@ export interface Backend {
   print(): Promise<void>;
 }
 
+/** Texto de un XML: UTF-8 (lo normal), UTF-16 si lo dice su marca o, si se declara, windows-1252. */
+export function decodeXml(bytes: Uint8Array): string {
+  if (bytes[0] === 0xff && bytes[1] === 0xfe) return new TextDecoder('utf-16le').decode(bytes);
+  if (bytes[0] === 0xfe && bytes[1] === 0xff) return new TextDecoder('utf-16be').decode(bytes);
+  const head = new TextDecoder('ascii').decode(bytes.slice(0, 200));
+  const enc = /encoding=["']([\w-]+)["']/i.exec(head)?.[1]?.toLowerCase();
+  return new TextDecoder(enc && enc !== 'utf-8' && /^(windows-1252|iso-8859-1|iso-8859-15|latin1)$/.test(enc) ? 'windows-1252' : 'utf-8').decode(bytes);
+}
+
 export const isTauri = () => typeof window !== 'undefined' && '__TAURI_INTERNALS__' in window;
 
 const XLSX = [{ name: 'Libro de Excel', extensions: ['xlsx'] }];
+const PDF = [{ name: 'PDF', extensions: ['pdf'] }];
+const PLAN = [{ name: 'Planificación de Project (XML)', extensions: ['xml'] }];
 const FILTER = [{ name: 'Proyecto Manage', extensions: ['manage'] }];
 
 function tauriBackend(): Backend {
@@ -91,6 +106,20 @@ function tauriBackend(): Backend {
       if (typeof path !== 'string') return null;
       const buf = await call<ArrayBuffer>('import_xlsx', { path });
       return { name: path.split(/[\\/]/).pop() ?? path, bytes: new Uint8Array(buf) };
+    },
+    async savePdf(name, data) {
+      const { save } = await import('@tauri-apps/plugin-dialog');
+      const path = await save({ defaultPath: `${name}.pdf`, filters: PDF, title: 'Exportar planificación en PDF' });
+      if (!path) return false;
+      await call('export_pdf', { path, data: Array.from(data) });
+      return true;
+    },
+    async pickPlan() {
+      const { open } = await import('@tauri-apps/plugin-dialog');
+      const path = await open({ multiple: false, filters: PLAN, title: 'Importar planificación de Project (Guardar como → XML)' });
+      if (typeof path !== 'string') return null;
+      const buf = await call<ArrayBuffer>('import_plan', { path });
+      return { name: path.split(/[\\/]/).pop() ?? path, text: decodeXml(new Uint8Array(buf)) };
     },
     async pickFile(title, extensions) {
       const { open } = await import('@tauri-apps/plugin-dialog');
@@ -152,6 +181,26 @@ function browserBackend(): Backend {
         const f = input.files?.[0];
         input.remove();
         resolve(f ? { name: f.name, bytes: new Uint8Array(await f.arrayBuffer()) } : null);
+      };
+      input.oncancel = () => { input.remove(); resolve(null); };
+      document.body.append(input);
+      input.click();
+    }),
+    async savePdf(name, data) {
+      const url = URL.createObjectURL(new Blob([data as BlobPart], { type: 'application/pdf' }));
+      const a = Object.assign(document.createElement('a'), { href: url, download: `${name}.pdf` });
+      a.click();
+      setTimeout(() => URL.revokeObjectURL(url), 1000);
+      return true;
+    },
+    pickPlan: () => new Promise((resolve) => {
+      const input = Object.assign(document.createElement('input'), { type: 'file', accept: '.xml' });
+      input.dataset.planPicker = '';
+      input.style.display = 'none';
+      input.onchange = async () => {
+        const f = input.files?.[0];
+        input.remove();
+        resolve(f ? { name: f.name, text: decodeXml(new Uint8Array(await f.arrayBuffer())) } : null);
       };
       input.oncancel = () => { input.remove(); resolve(null); };
       document.body.append(input);

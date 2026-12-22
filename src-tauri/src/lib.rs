@@ -37,6 +37,8 @@ pub fn run() {
             commands::whoami,
             commands::export_xlsx,
             commands::import_xlsx,
+            commands::export_pdf,
+            commands::import_plan,
             commands::open_link,
             commands::print_page,
         ])
