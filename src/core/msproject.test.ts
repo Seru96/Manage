@@ -147,6 +147,14 @@ describe('filas de la planificación', () => {
     offsets.forEach((o, i) => expect(text.slice(o, o + 12)).toMatch(new RegExp(`^${i + 1} 0 obj\\n`)));
     const a4 = new TextDecoder('latin1').decode(ganttPdf(rows, { title: 'x', paper: 'A4', today: '2026-03-10' }));
     expect(a4).toContain('/MediaBox [0 0 841.89 595.28]');
+    // Sin marcar lo vencido solo queda el rojo de la leyenda de «Bloqueada» (una por página).
+    const red = (s: string) => (s.match(/0\.7 0\.15 0\.12 rg/g) ?? []).length;
+    const late = rows.map((r) => ({ ...r, status: 'pendiente' as const, late: true }));
+    expect(red(new TextDecoder('latin1').decode(ganttPdf(late, { title: 'x', paper: 'A3', today: '2026-03-10' })))).toBeGreaterThan(10);
+    expect(red(new TextDecoder('latin1').decode(ganttPdf(late, { title: 'x', paper: 'A3', today: '2026-03-10', markLate: false })))).toBe(2);
+    // La línea de hoy se puede quitar.
+    expect(text).toContain('(Hoy 10/03/26)');
+    expect(new TextDecoder('latin1').decode(ganttPdf(rows, { title: 'x', paper: 'A3', today: '2026-03-10', showToday: false }))).not.toContain('(Hoy');
   });
 
   it('mide y codifica el texto en WinAnsi', () => {

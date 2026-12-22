@@ -21,7 +21,30 @@ function load(): Theme {
   try { const v = localStorage.getItem(KEY); return isTheme(v) ? v : 'light'; } catch { return 'light'; }
 }
 
-export const useTheme = create<{ theme: Theme; optionsOpen: boolean }>(() => ({ theme: load(), optionsOpen: false }));
+const LATE_KEY = 'manage.pref.markLate';
+function loadMarkLate(): boolean {
+  try { return localStorage.getItem(LATE_KEY) !== 'off'; } catch { return true; }
+}
+
+/** `markLate`: lo vencido sale en rojo (en la app y en el PDF de la planificación). Se puede quitar en Opciones. */
+const TODAY_KEY = 'manage.pref.showToday';
+function loadShowToday(): boolean {
+  try { return localStorage.getItem(TODAY_KEY) !== 'off'; } catch { return true; }
+}
+
+/** `showToday`: la línea de hoy en la planificación, el informe y el PDF. Se puede quitar en Opciones. */
+export const useTheme = create<{ theme: Theme; markLate: boolean; showToday: boolean; optionsOpen: boolean }>(() =>
+  ({ theme: load(), markLate: loadMarkLate(), showToday: loadShowToday(), optionsOpen: false }));
+
+export function setShowToday(on: boolean) {
+  try { localStorage.setItem(TODAY_KEY, on ? 'on' : 'off'); } catch { /* sin almacenamiento */ }
+  useTheme.setState({ showToday: on });
+}
+
+export function setMarkLate(on: boolean) {
+  try { localStorage.setItem(LATE_KEY, on ? 'on' : 'off'); } catch { /* sin almacenamiento */ }
+  useTheme.setState({ markLate: on });
+}
 
 export function setTheme(theme: Theme) {
   try { localStorage.setItem(KEY, theme); } catch { /* sin almacenamiento */ }
@@ -40,9 +63,18 @@ function apply(theme: Theme) {
   }
 }
 
+const applyLate = (on: boolean) => { document.documentElement.dataset.late = on ? 'on' : 'off'; };
+const applyToday = (on: boolean) => { document.documentElement.dataset.today = on ? 'on' : 'off'; };
+
 export function installTheme() {
   apply(useTheme.getState().theme);
-  useTheme.subscribe((s, prev) => { if (s.theme !== prev.theme) apply(s.theme); });
+  applyLate(useTheme.getState().markLate);
+  applyToday(useTheme.getState().showToday);
+  useTheme.subscribe((s, prev) => {
+    if (s.showToday !== prev.showToday) applyToday(s.showToday);
+    if (s.theme !== prev.theme) apply(s.theme);
+    if (s.markLate !== prev.markLate) applyLate(s.markLate);
+  });
 }
 
 export const openOptions = () => useTheme.setState({ optionsOpen: true });

@@ -15,6 +15,10 @@ Todos los cambios de Manage, la versión más nueva arriba. Las descargas de cad
 - Mismo estilo que el resto de Manage: blanco y negro, trama por estado (vacío, rayado con el avance en gris, punteado, gris), fases y grupos con barra negra y banda gris, hitos como rombos con su fecha y la comprometida, línea de hoy, rojo solo para lo vencido o bloqueado, leyenda y «Página X de Y» en cada hoja.
 - El PDF lo genera la app (sin pasar por el diálogo de impresión), con texto real que se puede buscar y copiar.
 
+### Opciones
+- **Marcar en rojo lo que se pasa de fecha** (sí / no): con la casilla quitada, las tareas, hitos y recordatorios vencidos se ven como los demás, en la app y en el PDF de la planificación. Lo bloqueado sigue en rojo.
+- **Marcar el día de hoy** (sí / no): quita la línea de hoy de la planificación, de la línea de hitos del informe y del PDF.
+
 ## 0.5.0 · 2026-12-08
 
 ### Manage, con nombre propio

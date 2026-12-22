@@ -9,6 +9,7 @@ import { buildPlanRows } from '../core/planRows';
 import { backend } from '../platform/backend';
 import { useProject, upsert } from '../store/project';
 import { inSubdivision, matches } from '../store/selectors';
+import { useTheme } from '../store/theme';
 import { activeFilters, setView, toast, useView } from '../store/view';
 import { createProject } from './session';
 
@@ -71,7 +72,7 @@ export async function exportPlanPdf(paper: PaperSize = 'A3') {
       n > 0 && `${n} ${n === 1 ? 'filtro aplicado' : 'filtros aplicados'}`,
     ].filter(Boolean).join(' · ');
     const title = `${name || 'Proyecto'}${sub ? ` · ${sub}` : ''} · Planificación`;
-    const bytes = ganttPdf(rows, { title, subtitle, author: info?.manager || undefined, paper, today: now });
+    const bytes = ganttPdf(rows, { title, subtitle, author: info?.manager || undefined, paper, today: now, markLate: useTheme.getState().markLate, showToday: useTheme.getState().showToday });
     if (await backend.savePdf(`${name || 'Proyecto'} - Planificación ${now}`, bytes)) toast('Planificación exportada en PDF');
   } catch (e) { fail(e); }
 }

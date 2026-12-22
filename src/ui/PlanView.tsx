@@ -392,7 +392,7 @@ export function PlanView() {
         <span><span className="lg-summary" />Subdivisión</span>
         <span><span className="diamond" />Hito</span>
         <span><span className="gantt-baseline inline" />Fecha comprometida</span>
-        <span><span className="lg-today" />Hoy</span>
+        <span className="lg-today-item"><span className="lg-today" />Hoy</span>
         {showClosures && <span><span className="lg-closed" />No laborable</span>}
         <span className="lg-hint">Arrastra una barra o un hito para moverlo; los bordes cambian inicio y fin.</span>
       </div>

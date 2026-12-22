@@ -22,6 +22,10 @@ export interface GanttPdfOptions {
   author?: string;
   paper: PaperSize;
   today: DateStr;
+  /** Marcar en rojo lo vencido (por defecto sí). Lo bloqueado va en rojo siempre. */
+  markLate?: boolean;
+  /** Línea de hoy (por defecto sí). */
+  showToday?: boolean;
 }
 
 const RED: [number, number, number] = [0.7, 0.15, 0.12];
@@ -31,7 +35,9 @@ const ddmmyyyy = (d: DateStr) => `${d.slice(8, 10)}/${d.slice(5, 7)}/${d.slice(0
 
 interface Column { key: string; label: string; w: number; align: 'left' | 'right' }
 
-export function ganttPdf(rows: PlanRow[], o: GanttPdfOptions): Uint8Array {
+export function ganttPdf(rows0: PlanRow[], o: GanttPdfOptions): Uint8Array {
+  const markLate = o.markLate ?? true;
+  const rows = markLate ? rows0 : rows0.map((r) => ({ ...r, late: false }));
   const [W, H] = PAPER[o.paper];
   const big = o.paper === 'A3';
   const M = big ? 28 : 22; // margen
@@ -105,7 +111,7 @@ export function ganttPdf(rows: PlanRow[], o: GanttPdfOptions): Uint8Array {
     grid(page, bodyBottom);
     slice.forEach((r, i) => row(page, r, bodyTop + i * rowH));
     // Hoy, por encima de todo.
-    if (o.today >= from && o.today < toExcl) {
+    if (o.showToday !== false && o.today >= from && o.today < toExcl) {
       const tx = x(o.today) + dayW / 2;
       page.save().stroke(0).lineWidth(0.6).dash([2, 1.5]).line(tx, headTop + headH, tx, bodyBottom).restore();
       page.fill(0).polygon([[tx - 2.5, headTop + headH - 3.5], [tx + 2.5, headTop + headH - 3.5], [tx, headTop + headH]]);
@@ -176,7 +182,7 @@ export function ganttPdf(rows: PlanRow[], o: GanttPdfOptions): Uint8Array {
         const name = fitText(r.name, c.w - indent - 6, fs, bold);
         page.text(name, cx + indent, base, { size: fs, bold, color: lateRed });
       } else if (v) {
-        const color = (c.key === 'end' && lateRed) || (c.key === 'slip' && r.slip !== null && r.slip > 0 ? RED : 0);
+        const color = (c.key === 'end' && lateRed) || (c.key === 'slip' && markLate && r.slip !== null && r.slip > 0 ? RED : 0);
         page.text(v, c.align === 'right' ? cx + c.w - 4 : cx + (c.key === 'deps' ? 6 : 0), base, { size: fs, bold: bold && c.key !== 'deps', align: c.align, color });
       }
       cx += c.w;
@@ -264,8 +270,8 @@ export function ganttPdf(rows: PlanRow[], o: GanttPdfOptions): Uint8Array {
     item((bx) => { page.fill(0).rect(bx, y - 1.5, 16, 3); return 16; }, 'Fase / grupo');
     item((bx) => { const d = s * 0.45; page.fill(0).polygon([[bx + d, y - d], [bx + 2 * d, y], [bx + d, y + d], [bx, y]]); return 2 * d; }, 'Hito');
     item((bx) => { const d = s * 0.4; page.stroke(0.5).lineWidth(0.5).polygon([[bx + d, y - d], [bx + 2 * d, y], [bx + d, y + d], [bx, y]], 'S'); return 2 * d; }, 'Fecha comprometida');
-    item((bx) => { page.fill(RED).rect(bx, y - s / 2, 3, s); return 3; }, 'Vencido');
-    item((bx) => { page.save().stroke(0).lineWidth(0.6).dash([2, 1.5]).line(bx + 1, y - s / 2, bx + 1, y + s / 2).restore(); return 2; }, 'Hoy');
+    if (markLate) item((bx) => { page.fill(RED).rect(bx, y - s / 2, 3, s); return 3; }, 'Vencido');
+    if (o.showToday !== false) item((bx) => { page.save().stroke(0).lineWidth(0.6).dash([2, 1.5]).line(bx + 1, y - s / 2, bx + 1, y + s / 2).restore(); return 2; }, 'Hoy');
     page.text(`Duración y desvío en días laborables · Generado con Manage el ${ddmmyyyy(o.today)}${o.author ? ` · ${o.author}` : ''}`, W - M, y + s * 0.35, { size: s - 0.5, align: 'right', color: 0.35 });
   }
 }

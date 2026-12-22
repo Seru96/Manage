@@ -1094,3 +1094,14 @@ select.status.st-bg { background: var(--field-bg); border-color: var(--border); 
 .gantt-summary.sub::before { left: -4px; }
 .gantt-summary.sub::after { right: -4px; }
 .plan-view .tb-menu { min-width: 300px; z-index: 30; }
+
+/* Opciones › «Marcar en rojo lo que se pasa de fecha» desactivado: lo vencido se ve como lo demás. */
+.option-check { align-items: flex-start; gap: 10px; }
+.option-check input { margin-top: 3px; }
+.option-check small { display: block; margin-top: 2px; color: var(--muted); font-size: 12px; line-height: 1.4; }
+:root[data-late="off"] .late, :root[data-late="off"] .rem-h.overdue, :root[data-late="off"] .rem-row.overdue .rem-at { color: inherit; font-weight: inherit; }
+:root[data-late="off"] .diamond.late, :root[data-late="off"] .gantt-row.ms.late:not(.done) .diamond, :root[data-late="off"] .strip-ms.late:not(.done) .diamond { background: var(--text); }
+:root[data-late="off"] .gantt-bar.late:not(.bloqueada) { border-color: var(--text); }
+:root[data-today="off"] .gantt-today, :root[data-today="off"] .strip-today, :root[data-today="off"] .lg-today-item { display: none; }
+:root[data-today="off"] .gantt-hrow span.today { color: inherit; font-weight: inherit; }
+.option-check + .option-check { margin-top: 10px; }

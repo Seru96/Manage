@@ -1,9 +1,9 @@
 import { useEffect } from 'react';
-import { closeOptions, setTheme, THEMES, useTheme, type Theme } from '../store/theme';
+import { closeOptions, setMarkLate, setShowToday, setTheme, THEMES, useTheme, type Theme } from '../store/theme';
 
-/** Opciones de la app (⌘, / Ctrl+,): la apariencia, que se aplica al momento. */
+/** Opciones de la app (⌘, / Ctrl+,): la apariencia, el rojo de lo vencido y la línea de hoy, que se aplican al momento. */
 export function OptionsDialog() {
-  const { theme, optionsOpen } = useTheme();
+  const { theme, markLate, showToday, optionsOpen } = useTheme();
   useEffect(() => {
     if (!optionsOpen) return;
     const onKey = (e: KeyboardEvent) => { if (e.key === 'Escape' || e.key === 'Enter') { e.stopImmediatePropagation(); closeOptions(); } };
@@ -27,6 +27,19 @@ export function OptionsDialog() {
               </button>
             ))}
           </div>
+        </section>
+        <section>
+          <h4>Fechas</h4>
+          <label className="check option-check">
+            <input type="checkbox" data-option="mark-late" checked={markLate} onChange={(e) => setMarkLate(e.target.checked)} />
+            <span><strong>Marcar en rojo lo que se pasa de fecha</strong>
+              <small>Tareas, hitos y recordatorios vencidos, en la app y en el PDF de la planificación. Quítalo, por ejemplo, para revisar un plan ya pasado. Lo bloqueado sigue en rojo.</small></span>
+          </label>
+          <label className="check option-check">
+            <input type="checkbox" data-option="show-today" checked={showToday} onChange={(e) => setShowToday(e.target.checked)} />
+            <span><strong>Marcar el día de hoy</strong>
+              <small>La línea discontinua de hoy en la planificación, en la línea de hitos del informe y en el PDF de la planificación.</small></span>
+          </label>
         </section>
         <div className="dialog-buttons">
           <button type="button" className="primary" onClick={closeOptions}>Listo</button>
