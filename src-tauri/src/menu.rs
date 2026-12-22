@@ -40,6 +40,9 @@ pub fn build<R: Runtime>(app: &AppHandle<R>) -> tauri::Result<Menu<R>> {
         .item(&item("file.importXlsx", "Importar desde Excel…", None)?)
         .item(&item("file.exportXlsx", "Exportar a Excel…", Some("CmdOrCtrl+E"))?)
         .separator()
+        .item(&item("file.importPlan", "Importar planificación de Project (XML)…", None)?)
+        .item(&item("file.exportPlanPdf", "Exportar planificación en PDF…", Some("CmdOrCtrl+Shift+P"))?)
+        .separator()
         .item(&item("file.close", "Cerrar proyecto", Some("CmdOrCtrl+W"))?);
     #[cfg(not(target_os = "macos"))]
     let file = file

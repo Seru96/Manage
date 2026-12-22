@@ -3,6 +3,7 @@ import { openOptions } from '../store/theme';
 import { useProject } from '../store/project';
 import { editRecord, newTask, openReport, setView, useView } from '../store/view';
 import { exportExcel, importExcel } from './excel';
+import { exportPlanPdf, importProjectPlan } from './plan';
 import { closeProject, createProject, openProject, showStart, syncCommand } from './session';
 
 const inProject = (fn: () => void) => () => { if (useProject.getState().path && useView.getState().screen === 'workspace') fn(); };
@@ -15,6 +16,8 @@ const ACTIONS: Record<string, () => void> = {
   'file.sync': inProject(() => void syncCommand()),
   'file.exportXlsx': inProject(() => void exportExcel()),
   'file.importXlsx': inProject(() => void importExcel()),
+  'file.importPlan': inProject(() => void importProjectPlan()),
+  'file.exportPlanPdf': inProject(() => void exportPlanPdf('A3')),
   'file.close': inProject(() => void closeProject()),
   'edit.newTask': inProject(() => newTask()),
   'edit.find': inProject(() => document.querySelector<HTMLInputElement>('[data-global-search]')?.focus()),

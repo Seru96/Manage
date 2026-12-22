@@ -2,6 +2,19 @@
 
 Todos los cambios de Manage, la versión más nueva arriba. Las descargas de cada versión están en [Descargas / Releases](README.md#descargas--releases).
 
+## 0.6.0 · 2026-12-22
+
+### Planificaciones de Microsoft Project
+- **Importar una planificación de Project** guardada como XML (en Project: Archivo → Guardar como → «Formato XML»; también lo exportan ProjectLibre y GanttProject). Desde Planificación › «PDF / Project», desde Archivo › «Importar planificación de Project (XML)…» o, para empezar un proyecto, desde «Desde Project…» en la pantalla de inicio.
+- Cada fase de Project (tarea resumen de primer nivel) pasa a ser una subdivisión; las tareas resumen de dentro se ven como grupos con su barra; las tareas de duración 0 son hitos (con la línea base como fecha comprometida) y lo que está suelto en el primer nivel va a General. Se traen el % completado (y con él el estado), la duración en días laborables (también 0,5 d), las predecesoras con su tipo y posposición, la línea base y los recursos, que pasan a ser personas del equipo. Si la ficha del proyecto no tiene plazo, toma el del plan.
+- Volver a importar una versión nueva del mismo plan **actualiza** lo que vino de él (no duplica) y respeta lo que se haya añadido en Manage: descripción, criticidad o una tarea bloqueada. Como con Excel, no se borra nada.
+- Planificación ordena lo importado como en Project y lo creado en Manage detrás, por fecha.
+
+### Planificación en PDF
+- **Exportar la planificación en PDF**, A3 o A4 apaisado (⇧⌘P), con los filtros puestos: a la izquierda Id, nombre (con sangría por fase y grupo), duración, inicio, fin, % completado, desvío sobre la línea base y predecesoras; a la derecha la escala de meses (o semanas, o trimestres, según lo largo que sea) con las barras.
+- Mismo estilo que el resto de Manage: blanco y negro, trama por estado (vacío, rayado con el avance en gris, punteado, gris), fases y grupos con barra negra y banda gris, hitos como rombos con su fecha y la comprometida, línea de hoy, rojo solo para lo vencido o bloqueado, leyenda y «Página X de Y» en cada hoja.
+- El PDF lo genera la app (sin pasar por el diálogo de impresión), con texto real que se puede buscar y copiar.
+
 ## 0.5.0 · 2026-12-08
 
 ### Manage, con nombre propio

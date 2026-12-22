@@ -122,6 +122,21 @@ y no se borra nada; las filas sin cambios se ignoran. Las subdivisiones, persona
 pueden escribir por nombre y se crean si no existen. Las fechas valen como fecha de Excel,
 `2026-11-03` o `03/11/2026`.
 
+**Microsoft Project**: se importa el XML de Project (MSPDI, «Guardar como → XML»), que también
+escriben ProjectLibre y GanttProject; el `.mpp` es binario y cerrado. `src/core/msproject.ts`
+lo lee con un analizador XML mínimo (sin DOM, para poder probarlo) y `src/core/planImport.ts`
+lo pasa al modelo: fases (resumen de nivel 1) → subdivisiones, resúmenes más profundos →
+`outline` de cada tarea, duración 0 → hitos, recursos → personas. Las tareas guardan además
+`planOrder` (Id de Project), `deps` (predecesoras con id de Manage, tipo FS/SS/FF/SF y
+posposición en días laborables), `progress`, `planDays` y `baseline`. Los ids salen del GUID de
+cada tarea (`msp-<guid>`), así que reimportar actualiza en vez de duplicar.
+
+**PDF de la planificación**: `src/core/planRows.ts` arma las filas como en Project (fases, grupos,
+numeración y predecesoras con los números de fila) y `src/core/ganttPdf.ts` las pinta con un
+generador de PDF propio y sin dependencias (`src/core/pdf/`: Helvetica estándar sin incrustar,
+WinAnsiEncoding, rectángulos, líneas, polígonos y recortes para las tramas). Rust solo guarda los
+bytes (`export_pdf`), igual que con el `.xlsx`.
+
 ## 5. Interfaz
 
 Disposición de RackMap y estilo propio, técnico y monocromo (como un roadmap de ingeniería
@@ -157,5 +172,6 @@ Flujo: **Inicio → elegir proyecto → espacio de trabajo** con:
 | 2.2 (v0.3.0) | Gastos, Documentación, Equipo con subcontratas, calendario de subcontratas, varias personas por tarea; fuera Anotaciones | hecho |
 | 2.3 (v0.4.0) | Arrastrar personal al calendario, jornadas de subcontratas en pedidos, filtros globales (empresa, persona, estado, criticidad), sitio por jornada | hecho |
 | 2.4 (v0.5.0) | Nombre propio «Manage» y estilo minimalista; Resumen, Planificación (Gantt), hitos, riesgos e incidencias, decisiones, carga del equipo e informe de estado | hecho |
+| 2.5 (v0.6.0) | Importar planificaciones de Microsoft Project (XML) y exportar la planificación en PDF (A3/A4) | hecho |
 | 3 | Avisos con la app cerrada (icono en la bandeja / al iniciar sesión), presencia («Ana tiene el proyecto abierto»), historial de cambios por tarea, firma y publicación de instaladores | |
 | 4 | iPad/iOS: misma app con Tauri 2 móvil; la sincronización pasa a Microsoft Graph, porque en iOS no hay carpeta de OneDrive sincronizada | |

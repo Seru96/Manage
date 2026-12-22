@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { newProjectFromExcel } from '../app/excel';
+import { newProjectFromPlan } from '../app/plan';
 import { createProject, openProject } from '../app/session';
 import { backend, type RecentProject } from '../platform/backend';
 import { useProject } from '../store/project';
@@ -44,6 +45,7 @@ export function StartScreen() {
   };
   const create = () => act(() => createProject());
   const fromExcel = () => act(async () => { await newProjectFromExcel(); return true; });
+  const fromPlan = () => act(async () => { await newProjectFromPlan(); return true; });
   const open = (path?: string) => act(() => openProject(path));
 
   const nav = (id: string, icon: IconName, label: string, onClick: () => void, on = false, hint?: string) => (
@@ -77,13 +79,13 @@ export function StartScreen() {
       <main className="start-main">
         <div className="start-drag" data-tauri-drag-region />
         {error && <p className="start-error">No se pudo abrir: {error}</p>}
-        <Home busy={busy} create={create} open={open} fromExcel={fromExcel} />
+        <Home busy={busy} create={create} open={open} fromExcel={fromExcel} fromPlan={fromPlan} />
       </main>
     </div>
   );
 }
 
-function Home({ busy, create, open, fromExcel }: { busy: boolean; create: () => void; open: (path?: string) => void; fromExcel: () => void }) {
+function Home({ busy, create, open, fromExcel, fromPlan }: { busy: boolean; create: () => void; open: (path?: string) => void; fromExcel: () => void; fromPlan: () => void }) {
   const [recents, setRecents] = useState<RecentProject[] | null>(null);
   const [selected, setSelected] = useState<string | null>(null);
   const [query, setQuery] = useState('');
@@ -115,6 +117,10 @@ function Home({ busy, create, open, fromExcel }: { busy: boolean; create: () => 
           <button className="template" data-start="excel" disabled={busy} onClick={fromExcel} title="Crear un proyecto a partir de un Excel exportado desde Manage (o con el mismo formato)">
             <span className="thumb" aria-hidden><Icon name="excel" size={28} /></span>
             <span className="label">Desde Excel…</span>
+          </button>
+          <button className="template" data-start="project" disabled={busy} onClick={fromPlan} title="Crear un proyecto a partir de una planificación de Microsoft Project guardada como XML (Archivo → Guardar como → XML)">
+            <span className="thumb" aria-hidden><Icon name="timeline" size={28} /></span>
+            <span className="label">Desde Project…</span>
           </button>
         </div>
         <p className="start-hint muted">

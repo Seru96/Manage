@@ -13,6 +13,8 @@ export interface Subdivision {
   /** La subdivisión «General» abarca a todas las demás: filtrar por ella enseña todo y sus
    * tareas no chocan con las de los sitios. */
   general?: boolean;
+  /** Fila en la planificación importada (Id de Project): ordena las fases como allí. */
+  planOrder?: number;
 }
 
 /** ¿Es la subdivisión general? (Los proyectos de la 0.1.0 la tienen sin marcar, pero se llama «General».) */
@@ -73,7 +75,25 @@ export interface Task {
   /** Fecha límite. */
   due: DateStr | null;
   createdAt: number;
+  /** Orden en la planificación importada (Id de Project), grupo dentro de la fase y predecesoras. */
+  planOrder?: number;
+  outline?: OutlineGroup[];
+  deps?: Dependency[];
+  /** Porcentaje completado (0-100). */
+  progress?: number;
+  /** Duración en días laborables según la planificación, mientras sigan las fechas importadas. */
+  planDays?: { days: number; start: DateStr | null; due: DateStr | null } | null;
+  /** Línea base (fechas comprometidas) de la planificación. */
+  baseline?: { start: DateStr; due: DateStr } | null;
 }
+
+/** Tipo de dependencia con las siglas de Project: fin-comienzo (FS, la normal), comienzo-comienzo,
+ * fin-fin y comienzo-fin. */
+export type DependencyType = 'FS' | 'SS' | 'FF' | 'SF';
+/** Predecesora de una tarea o un hito: id de la tarea, el hito, la subdivisión o el grupo del que depende. */
+export interface Dependency { id: string; type: DependencyType; /** Días laborables de posposición (negativos: adelanto). */ lag: number }
+/** Tarea resumen intermedia de una planificación importada (dentro de una fase). */
+export interface OutlineGroup { id: string; name: string; planOrder: number }
 
 /** Personas asignadas a una tarea (también las de proyectos de la 0.2, con una sola). */
 export const assignees = (t: Pick<Task, 'assigneeIds' | 'assigneeId'>): string[] => t.assigneeIds ?? (t.assigneeId ? [t.assigneeId] : []);
@@ -202,6 +222,10 @@ export interface Milestone {
   subdivisionId: string | null;
   done: boolean;
   createdAt: number;
+  /** Fila en la planificación importada, grupo y predecesoras (como en `Task`). */
+  planOrder?: number;
+  outline?: OutlineGroup[];
+  deps?: Dependency[];
 }
 
 export type RiskType = 'riesgo' | 'incidencia';

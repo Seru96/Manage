@@ -1,4 +1,4 @@
-import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import { Fragment, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { addDays, diffDays, parseDate, today } from '../core/dates';
 import { closureDays, closureLabel, closureRuns } from '../core/closures';
 import { slipDays } from '../core/health';
@@ -6,6 +6,7 @@ import { assignees, CLOSURE_TYPE, infoFor, isGeneral, STATUS, type Closure, type
 import { patch, useProject } from '../store/project';
 import { inSubdivision, personLabel, useClosures, useFilteredTasks, useSubdivisions } from '../store/selectors';
 import { editRecord, editTask, newTask, openMenu, toggleClosures, useView } from '../store/view';
+import { exportPlanPdf, importProjectPlan } from '../app/plan';
 import { Icon } from './icons';
 
 type Zoom = 'day' | 'week' | 'month';
@@ -30,7 +31,7 @@ export function fmtDur(from: DateStr, to: DateStr): string {
 }
 
 type Drag = { kind: 'task' | 'milestone'; id: string; mode: 'move' | 'start' | 'end'; x0: number; delta: number };
-type Line = { kind: 'task'; t: Task; wbs: string; at: string } | { kind: 'milestone'; m: Milestone; wbs: string; at: string };
+type Line = ({ kind: 'task'; t: Task } | { kind: 'milestone'; m: Milestone }) & { wbs: string; at: string; depth?: number; heading?: string; groupKey?: string };
 
 /**
  * Planificación como un roadmap técnico: a la izquierda la tabla (EDT, tarea, inicio, fin,
@@ -52,6 +53,8 @@ export function PlanView() {
   const [zoom, setZoom] = useState<Zoom>('week');
   const [closed, setClosed] = useState<Record<string, boolean>>({});
   const [drag, setDrag] = useState<Drag | null>(null);
+  const [showPlanMenu, setShowPlanMenu] = useState(false);
+  const planMenu = (fn: () => Promise<void>) => () => { setShowPlanMenu(false); void fn(); };
   const dragRef = useRef<Drag | null>(null);
   dragRef.current = drag;
   const scroller = useRef<HTMLDivElement>(null);
@@ -82,8 +85,14 @@ export function PlanView() {
 
   // Al abrir y al cambiar de escala, hoy queda cerca del borde izquierdo.
   const scrollToToday = () => { if (scroller.current) scroller.current.scrollLeft = Math.max(0, x(now) - (zoom === 'day' ? 7 : zoom === 'week' ? 21 : 45) * dayW); };
+  // Un plan ya terminado (por ejemplo, uno antiguo importado de Project) se abre por su principio.
+  const lastDate = useMemo(() => [...tasks.map((t) => t.due ?? t.start ?? ''), ...milestones.map((m) => m.date)].sort().at(-1) ?? '', [tasks, milestones]);
+  const scrollStart = () => {
+    if (lastDate && lastDate < now && scroller.current) scroller.current.scrollLeft = 0;
+    else scrollToToday();
+  };
   // eslint-disable-next-line react-hooks/exhaustive-deps
-  useLayoutEffect(scrollToToday, [zoom]);
+  useLayoutEffect(scrollStart, [zoom]);
 
   // Grupos (una subdivisión = una fase de la EDT) con sus tareas y sus hitos, por fecha.
   const groups = useMemo(() => {
@@ -94,12 +103,24 @@ export function PlanView() {
     const orphanMs = milestones.filter((m) => (m.subdivisionId ? !subsMap[m.subdivisionId] : !general));
     if (orphanTasks.length || orphanMs.length) list.push({ id: null, name: general ? 'Sin subdivisión' : 'Proyecto', color: 'var(--muted)', tasks: orphanTasks, ms: orphanMs });
     return list.filter((g) => g.tasks.length || g.ms.length || !filters.q).map((g, gi) => {
+      // Lo importado de Project, en el orden de Project; lo demás, por fecha.
       const items = [
-        ...g.tasks.map((t) => ({ kind: 'task' as const, t, at: t.start ?? t.due ?? '9' })),
-        ...g.ms.map((m) => ({ kind: 'milestone' as const, m, at: m.date })),
-      ].sort((a, b) => a.at.localeCompare(b.at) || (a.kind === b.kind ? 0 : a.kind === 'task' ? -1 : 1));
+        ...g.tasks.map((t) => ({ kind: 'task' as const, t, at: t.start ?? t.due ?? '9', po: t.planOrder })),
+        ...g.ms.map((m) => ({ kind: 'milestone' as const, m, at: m.date, po: m.planOrder })),
+      ].sort((a, b) => (a.po !== undefined && b.po !== undefined ? a.po - b.po : a.po !== undefined ? -1 : b.po !== undefined ? 1 : 0)
+        || a.at.localeCompare(b.at) || (a.kind === b.kind ? 0 : a.kind === 'task' ? -1 : 1));
       let n = 0;
       const lines: Line[] = items.map((it) => (it.kind === 'task' ? { ...it, wbs: `${gi + 1}.${++n}` } : { ...it, wbs: `M${msNumber.get(it.m.id) ?? ''}` }));
+      // Grupo de Project (tarea resumen dentro de la fase): una cabecera cada vez que cambia.
+      let prev = '';
+      for (const l of lines) {
+        const path = (l.kind === 'task' ? l.t.outline : l.m.outline) ?? [];
+        const key = path.map((o) => o.id).join('/');
+        l.depth = path.length;
+        l.groupKey = key;
+        if (key !== prev && path.length) l.heading = path.map((o) => o.name).join(' › ');
+        prev = key;
+      }
       return { ...g, wbs: String(gi + 1), lines };
     });
   }, [subs, tasks, milestones, filters.subdivisionId, filters.q, subsMap, msNumber]);
@@ -201,6 +222,26 @@ export function PlanView() {
   const runTip = (r: { from: DateStr; to: DateStr; items: Closure[] }) =>
     `${r.items.map((c) => `${CLOSURE_TYPE[c.type]}${c.title.trim() ? `: ${c.title.trim()}` : ''}`).join('\n')}\n${r.from === r.to ? fmtLong(r.from) : `${fmtLong(r.from)} – ${fmtLong(r.to)}`}`;
   const slipped = milestones.filter((m) => !m.done && slipDays(m) > 0).length;
+  const indent = (l: Line) => (l.depth ? { paddingLeft: (l.kind === 'task' ? 18 : 0) + l.depth * 14 } : undefined);
+  /** Cabecera de un grupo de Project (tarea resumen dentro de la fase) con su barra resumen. */
+  const outlineRow = (lines: Line[], l: Line) => {
+    const spans = lines.filter((o) => o.groupKey === l.groupKey)
+      .map((o) => (o.kind === 'task' ? span(o.t) : [msDate(o.m), msDate(o.m)] as [DateStr, DateStr])).filter((s): s is [DateStr, DateStr] => !!s);
+    const gs = spans.length ? spans.map((s) => s[0]).sort()[0]! : null;
+    const ge = spans.length ? spans.map((s) => s[1]).sort().at(-1)! : null;
+    return (
+      <div className="gantt-row outline">
+        <div className="gantt-table">
+          <span className="c-wbs" />
+          <span className="c-name" style={{ paddingLeft: 18 + Math.max(0, (l.depth ?? 1) - 1) * 14 }} title={l.heading}><strong>{l.heading}</strong></span>
+          <span className="c-date">{gs ? fmtTable(gs) : ''}</span><span className="c-date">{ge ? fmtTable(ge) : ''}</span><span className="c-dur">{gs && ge ? fmtDur(gs, ge) : ''}</span>
+        </div>
+        <div className="gantt-track" style={{ width, ...weekend }}>
+          {gs && ge && <div className="gantt-summary sub" style={{ left: x(gs), width: (diffDays(gs, ge) + 1) * dayW }} />}
+        </div>
+      </div>
+    );
+  };
 
   return (
     <div className={`view plan-view${drag ? ' dragging' : ''}`}>
@@ -215,6 +256,19 @@ export function PlanView() {
           <label className="check small" title="Festivos, cierres y días sin acceso del equipo"><input type="checkbox" checked={showClosures} onChange={toggleClosures} /> No laborables</label>
           <button className="btn" onClick={() => editRecord({ kind: 'closure' })} title="Festivo, cierre o días en que el equipo no puede ir"><Icon name="calendar" size={14} /> No laborable</button>
           <button className="btn" onClick={() => editRecord({ kind: 'milestone' })}><Icon name="flag" size={14} /> Hito</button>
+          <div className="tb-pop-anchor" onBlur={(e) => { if (!e.currentTarget.contains(e.relatedTarget as Node)) setShowPlanMenu(false); }}>
+            <button className="btn" data-action="plan-file" onClick={() => setShowPlanMenu((v) => !v)} aria-expanded={showPlanMenu}
+              title="Exportar la planificación en PDF o importar una de Microsoft Project"><Icon name="pdf" size={14} /> PDF / Project</button>
+            {showPlanMenu && (
+              <div className="context-menu tb-menu" role="menu">
+                <button role="menuitem" data-action="plan-pdf-a3" onClick={planMenu(() => exportPlanPdf('A3'))}>Exportar PDF · A3 apaisado…</button>
+                <button role="menuitem" data-action="plan-pdf-a4" onClick={planMenu(() => exportPlanPdf('A4'))}>Exportar PDF · A4 apaisado…</button>
+                <span className="menu-label wrap">Con los filtros puestos. A la izquierda, duración, inicio, fin, avance, desvío y predecesoras.</span>
+                <button role="menuitem" data-action="plan-import" onClick={planMenu(importProjectPlan)}>Importar de Microsoft Project (XML)…</button>
+                <span className="menu-label wrap">En Project: Archivo → Guardar como → XML. Volver a importar el mismo plan lo actualiza; no se borra nada.</span>
+              </div>
+            )}
+          </div>
           <button className="btn primary" onClick={() => newTask()}><Icon name="plus" size={14} /> Nueva tarea</button>
         </div>
       </div>
@@ -268,7 +322,7 @@ export function PlanView() {
                       {gs && ge && <div className="gantt-summary" style={{ left: x(gs), width: (diffDays(gs, ge) + 1) * dayW }} />}
                     </div>
                   </div>
-                  {!closed[key] && g.lines.map((l) => {
+                  {!closed[key] && g.lines.map((l) => <Fragment key={l.kind === 'task' ? l.t.id : l.m.id}>{l.heading && outlineRow(g.lines, l)}{(() => {
                     if (l.kind === 'milestone') {
                       const m = l.m;
                       const date = msDate(m);
@@ -278,7 +332,7 @@ export function PlanView() {
                         <div key={m.id} className={`gantt-row ms${m.done ? ' done' : ''}${late ? ' late' : ''}`} data-milestone={m.id}>
                           <div className="gantt-table" role="button" onClick={() => editRecord({ kind: 'milestone', id: m.id })}>
                             <span className="c-wbs"><strong>{l.wbs}</strong></span>
-                            <span className="c-name"><em>{m.name}</em>{late && <span className="late small">vencido</span>}</span>
+                            <span className="c-name" style={indent(l)}><em>{m.name}</em>{late && <span className="late small">vencido</span>}</span>
                             <span className="c-date">{fmtTable(date)}</span><span className="c-date">{fmtTable(date)}</span><span className="c-dur">0 d</span>
                           </div>
                           <div className="gantt-track" style={{ width, ...weekend }}>
@@ -303,7 +357,7 @@ export function PlanView() {
                       <div key={t.id} className="gantt-row" data-task={t.id} onContextMenu={(e) => openMenu(e, 'task', t.id)}>
                         <div className="gantt-table task" role="button" onClick={() => editTask(t.id)} title={`${t.name} · ${STATUS[t.status]}`}>
                           <span className="c-wbs">{l.wbs}</span>
-                          <span className="c-name"><span className={`name${t.criticality === 'critica' ? ' crit-name' : ''}`}>{t.name || 'Sin nombre'}</span>{late && <span className="late small">vencida</span>}</span>
+                          <span className="c-name" style={indent(l)}><span className={`name${t.criticality === 'critica' ? ' crit-name' : ''}`}>{t.name || 'Sin nombre'}</span>{late && <span className="late small">vencida</span>}</span>
                           <span className="c-date">{sp ? fmtTable(sp[0]) : '—'}</span><span className="c-date">{sp ? fmtTable(sp[1]) : '—'}</span><span className="c-dur">{sp ? fmtDur(sp[0], sp[1]) : ''}</span>
                         </div>
                         <div className="gantt-track" style={{ width, ...weekend }}>
@@ -322,7 +376,7 @@ export function PlanView() {
                         </div>
                       </div>
                     );
-                  })}
+                  })()}</Fragment>)}
                 </div>
               );
             })}
